@@ -1,0 +1,123 @@
+package com.example.testapp.data
+
+import androidx.annotation.StringRes
+import com.example.testapp.R
+import java.util.Locale
+
+/**
+ * Bilingual text holder so sample competition details read naturally in French and English.
+ * Replace with backend-localized strings when connecting to a live league API.
+ */
+data class LocalizedText(
+    val fr: String,
+    val en: String
+) {
+    fun resolve(language: AppLanguage): String = when (language) {
+        AppLanguage.FRENCH -> fr
+        AppLanguage.ENGLISH -> en
+    }
+}
+
+/**
+ * Scope / type of competition a user can choose to participate in.
+ * Competitions with [requiresDepartment] = true are sourced from the user's selected department league.
+ */
+enum class CompetitionType(
+    @param:StringRes val labelRes: Int,
+    val requiresDepartment: Boolean = false
+) {
+    INTERNATIONAL(R.string.type_international),
+    NATIONAL(R.string.type_national),
+    REGIONAL(R.string.type_regional),
+    DEPARTMENTAL(R.string.type_departmental, requiresDepartment = true),
+    FRIENDLY(R.string.type_friendly);
+
+    companion object {
+        fun fromName(name: String?): CompetitionType? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
+/**
+ * Broad age group used to filter competitions and their calendar dates.
+ */
+enum class AgeCategory(@param:StringRes val labelRes: Int) {
+    ALL_AGES(R.string.age_all),
+    YOUTH(R.string.age_youth),
+    JUNIORS(R.string.age_juniors),
+    SENIORS(R.string.age_seniors),
+    VETERANS(R.string.age_veterans);
+
+    companion object {
+        fun fromName(name: String?): AgeCategory? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
+/**
+ * A single scheduled calendar date (round / matchday) belonging to a [Competition].
+ */
+data class CompetitionSession(
+    val id: String,
+    val label: LocalizedText,
+    val date: CalendarDate,
+    val endDate: CalendarDate? = null,
+    val startTime: String,
+    val location: String
+) {
+    fun occursOn(targetDate: CalendarDate): Boolean {
+        val lastDate = endDate ?: date
+        return targetDate >= date && targetDate <= lastDate
+    }
+
+    fun occursIn(yearMonth: CalendarYearMonth): Boolean {
+        val startYm = date.yearMonth
+        val endYm = (endDate ?: date).yearMonth
+        return yearMonth >= startYm && yearMonth <= endYm
+    }
+
+    fun formattedDateRange(locale: Locale = AppLanguage.DEFAULT.locale): String {
+        val last = endDate
+        return if (last != null && last != date) {
+            "${date.formatShort(locale)} - ${last.formatShort(locale)}"
+        } else {
+            date.formatShort(locale)
+        }
+    }
+}
+
+/**
+ * Represents a table tennis (or future sport) competition that can span multiple [sessions].
+ */
+data class Competition(
+    val id: String,
+    val sport: Sport,
+    val type: CompetitionType,
+    val ageCategories: Set<AgeCategory> = setOf(AgeCategory.ALL_AGES),
+    val countryCode: String,
+    val departmentCode: String? = null,
+    val leagueName: String,
+    val title: LocalizedText,
+    val format: LocalizedText,
+    val level: LocalizedText,
+    val rankingCoefficient: Double? = null,
+    val description: LocalizedText,
+    val isIndividual: Boolean,
+    val sessions: List<CompetitionSession>
+) {
+    fun sortedSessions(): List<CompetitionSession> =
+        sessions.sortedWith(compareBy<CompetitionSession> { it.date }.thenBy { it.startTime })
+
+    fun matchesAgeCategory(selected: AgeCategory): Boolean =
+        selected == AgeCategory.ALL_AGES ||
+            AgeCategory.ALL_AGES in ageCategories ||
+            selected in ageCategories
+}
+
+/**
+ * A single flattened calendar event linking a [CompetitionSession] back to its parent [Competition].
+ */
+data class CalendarEntry(
+    val competition: Competition,
+    val session: CompetitionSession
+)

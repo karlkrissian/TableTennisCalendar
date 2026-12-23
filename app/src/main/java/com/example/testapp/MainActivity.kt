@@ -4,44 +4,249 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.example.testapp.data.AgeCategory
+import com.example.testapp.data.CompetitionRepository
+import com.example.testapp.data.FakeLeagueCompetitionRepository
+import com.example.testapp.data.LanguagePreferences
+import com.example.testapp.data.UserSelectionPreferences
+import com.example.testapp.data.withLanguage
+import com.example.testapp.ui.calendar.CompetitionCalendarScreen
+import com.example.testapp.ui.catalog.CompetitionsCatalogScreen
+import com.example.testapp.ui.setup.PreferencesScreen
 import com.example.testapp.ui.theme.TestAppTheme
 
+private enum class AppTab(
+    @param:StringRes val labelRes: Int,
+    @param:DrawableRes val iconRes: Int
+) {
+    CALENDAR(R.string.nav_calendar, R.drawable.ic_calendar_month),
+    COMPETITIONS(R.string.nav_competitions, R.drawable.ic_list_alt),
+    PREFERENCES(R.string.nav_setup, R.drawable.ic_tune)
+}
+
 class MainActivity : ComponentActivity() {
+
+    private val competitionRepository: CompetitionRepository = FakeLeagueCompetitionRepository()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            TestAppTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+            val baseContext = LocalContext.current
+            var selectedLanguage by remember {
+                mutableStateOf(LanguagePreferences.load(baseContext))
+            }
+            var userSelection by remember {
+                mutableStateOf(UserSelectionPreferences.load(baseContext))
+            }
+            var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
+
+            val localizedContext = remember(baseContext, selectedLanguage) {
+                baseContext.withLanguage(selectedLanguage)
+            }
+
+            fun updateSelection(newSelection: com.example.testapp.data.UserSelection) {
+                userSelection = newSelection
+                UserSelectionPreferences.save(baseContext, newSelection)
+            }
+
+            val availableCompetitions = remember(
+                userSelection.selectedSports,
+                userSelection.selectedTypes,
+                userSelection.selectedAgeCategory,
+                userSelection.countryCode,
+                userSelection.departmentCode
+            ) {
+                competitionRepository.getCompetitions(
+                    sports = userSelection.selectedSports,
+                    types = userSelection.selectedTypes,
+                    countryCode = userSelection.countryCode,
+                    departmentCode = userSelection.departmentCode
+                ).filter { competition ->
+                    competition.matchesAgeCategory(userSelection.selectedAgeCategory)
+                }
+            }
+
+            val selectedCompetitions = remember(
+                availableCompetitions,
+                userSelection.selectedCompetitionIds
+            ) {
+                availableCompetitions.filter { it.id in userSelection.selectedCompetitionIds }
+            }
+
+            val onToggleParticipation: (String) -> Unit = { competitionId ->
+                val updatedIds = if (competitionId in userSelection.selectedCompetitionIds) {
+                    userSelection.selectedCompetitionIds - competitionId
+                } else {
+                    userSelection.selectedCompetitionIds + competitionId
+                }
+                updateSelection(userSelection.copy(selectedCompetitionIds = updatedIds))
+            }
+
+            val onLanguageSelected: (com.example.testapp.data.AppLanguage) -> Unit = { newLanguage ->
+                selectedLanguage = newLanguage
+                LanguagePreferences.save(baseContext, newLanguage)
+            }
+
+            CompositionLocalProvider(
+                LocalContext provides localizedContext,
+                LocalConfiguration provides localizedContext.resources.configuration
+            ) {
+                TestAppTheme {
+                    Scaffold(
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        bottomBar = {
+                            NavigationBar {
+                                AppTab.entries.forEach { tab ->
+                                    val showBadge = tab == AppTab.COMPETITIONS &&
+                                        selectedCompetitions.isNotEmpty()
+                                    NavigationBarItem(
+                                        selected = activeTab == tab,
+                                        onClick = { activeTab = tab },
+                                        icon = {
+                                            if (showBadge) {
+                                                BadgedBox(
+                                                    badge = {
+                                                        Badge {
+                                                            Text(text = selectedCompetitions.size.toString())
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(tab.iconRes),
+                                                        contentDescription = null
+                                                    )
+                                                }
+                                            } else {
+                                                Icon(
+                                                    painter = painterResource(tab.iconRes),
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        },
+                                        label = {
+                                            Text(text = stringResource(tab.labelRes))
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    ) { outerPadding ->
+                        val bottomInsets = PaddingValues(
+                            bottom = outerPadding.calculateBottomPadding()
+                        )
+                        val contentModifier = Modifier
+                            .padding(bottomInsets)
+                            .consumeWindowInsets(bottomInsets)
+
+                        when (activeTab) {
+                            AppTab.CALENDAR -> {
+                                CompetitionCalendarScreen(
+                                    selectedCompetitions = selectedCompetitions,
+                                    selectedLanguage = selectedLanguage,
+                                    onLanguageSelected = onLanguageSelected,
+                                    onToggleParticipation = onToggleParticipation,
+                                    onBrowseCompetitions = { activeTab = AppTab.COMPETITIONS },
+                                    modifier = contentModifier
+                                )
+                            }
+
+                            AppTab.COMPETITIONS -> {
+                                CompetitionsCatalogScreen(
+                                    competitions = availableCompetitions,
+                                    selection = userSelection,
+                                    selectedLanguage = selectedLanguage,
+                                    onLanguageSelected = onLanguageSelected,
+                                    onToggleParticipation = onToggleParticipation,
+                                    onEditPreferences = { activeTab = AppTab.PREFERENCES },
+                                    modifier = contentModifier
+                                )
+                            }
+
+                            AppTab.PREFERENCES -> {
+                                PreferencesScreen(
+                                    selection = userSelection,
+                                    matchingCompetitionsCount = availableCompetitions.size,
+                                    selectedLanguage = selectedLanguage,
+                                    onLanguageSelected = onLanguageSelected,
+                                    onToggleSport = { sport ->
+                                        val nextSports = if (sport in userSelection.selectedSports) {
+                                            // Keep at least one sport selected when toggling off
+                                            val candidate = userSelection.selectedSports - sport
+                                            candidate.ifEmpty { userSelection.selectedSports }
+                                        } else {
+                                            userSelection.selectedSports + sport
+                                        }
+                                        updateSelection(userSelection.copy(selectedSports = nextSports))
+                                    },
+                                    onToggleCompetitionType = { type ->
+                                        val nextTypes = if (type in userSelection.selectedTypes) {
+                                            userSelection.selectedTypes - type
+                                        } else {
+                                            userSelection.selectedTypes + type
+                                        }
+                                        updateSelection(userSelection.copy(selectedTypes = nextTypes))
+                                    },
+                                    onAgeCategorySelected = { ageCategory ->
+                                        updateSelection(userSelection.copy(selectedAgeCategory = ageCategory))
+                                    },
+                                    onCountrySelected = { countryCode ->
+                                        val defaultDept = com.example.testapp.data.GeographyCatalog
+                                            .findCountry(countryCode)
+                                            .departments
+                                            .firstOrNull()
+                                            ?.code
+                                            ?: userSelection.departmentCode
+                                        updateSelection(
+                                            userSelection.copy(
+                                                countryCode = countryCode,
+                                                departmentCode = defaultDept,
+                                                clubName = ""
+                                            )
+                                        )
+                                    },
+                                    onDepartmentSelected = { deptCode ->
+                                        updateSelection(
+                                            userSelection.copy(
+                                                departmentCode = deptCode,
+                                                clubName = ""
+                                            )
+                                        )
+                                    },
+                                    onClubNameChanged = { clubName ->
+                                        updateSelection(userSelection.copy(clubName = clubName))
+                                    },
+                                    onBrowseCompetitions = { activeTab = AppTab.COMPETITIONS },
+                                    modifier = contentModifier
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    TestAppTheme {
-        Greeting("Android")
     }
 }
