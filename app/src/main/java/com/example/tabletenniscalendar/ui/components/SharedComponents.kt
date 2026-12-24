@@ -1,5 +1,7 @@
 package com.example.tabletenniscalendar.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,7 @@ import com.example.tabletenniscalendar.data.AppLanguage
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionSession
 import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.EventLink
 
 @Composable
 fun LanguageMenuButton(
@@ -100,6 +105,7 @@ fun typeAccentColor(type: CompetitionType): Color {
     return when (type) {
         CompetitionType.INTERNATIONAL -> MaterialTheme.colorScheme.error
         CompetitionType.DEPARTMENTAL -> MaterialTheme.colorScheme.primary
+        CompetitionType.CORPORATE -> MaterialTheme.colorScheme.secondary
         CompetitionType.REGIONAL -> MaterialTheme.colorScheme.tertiary
         CompetitionType.NATIONAL -> MaterialTheme.colorScheme.secondary
         CompetitionType.FRIENDLY -> MaterialTheme.colorScheme.outline
@@ -113,6 +119,8 @@ fun CompetitionTypeBadge(type: CompetitionType) {
             MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         CompetitionType.DEPARTMENTAL ->
             MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        CompetitionType.CORPORATE ->
+            MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         CompetitionType.REGIONAL ->
             MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         CompetitionType.NATIONAL ->
@@ -159,6 +167,12 @@ fun CompetitionDetailSheetContent(
     language: AppLanguage,
     isSelected: Boolean,
     onToggleParticipation: () -> Unit,
+    isFollowed: Boolean,
+    onToggleFollow: () -> Unit,
+    eventNotes: Map<String, String>,
+    onEventNoteChanged: (String, String) -> Unit,
+    eventLinks: Map<String, List<EventLink>>,
+    onEventLinksChanged: (String, List<EventLink>) -> Unit,
     onClose: () -> Unit
 ) {
     val sessions = remember(competition) { competition.sortedSessions() }
@@ -212,6 +226,17 @@ fun CompetitionDetailSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        competition.officialUrl?.let { officialUrl ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            TextButton(
+                onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(officialUrl)))
+                }
+            ) {
+                Text(text = stringResource(R.string.action_open_official_page))
+            }
+        }
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         Text(
@@ -225,49 +250,66 @@ fun CompetitionDetailSheetContent(
                 SessionDetailRow(
                     session = session,
                     language = language,
-                    formattedDate = session.formattedDateRange(locale)
+                    formattedDate = session.formattedDateRange(locale),
+                    note = eventNotes[session.id].orEmpty(),
+                    onNoteChanged = { note -> onEventNoteChanged(session.id, note) },
+                    links = eventLinks[session.id].orEmpty(),
+                    onLinksChanged = { links -> onEventLinksChanged(session.id, links) }
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = onClose,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(text = stringResource(R.string.action_close))
             }
 
-            if (isSelected) {
-                Button(
-                    onClick = onToggleParticipation,
-                    modifier = Modifier.weight(1.5f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_remove_participation),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isFollowed) {
+                    Button(
+                        onClick = onToggleFollow,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    ) {
+                        Text(text = stringResource(R.string.action_following))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onToggleFollow,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.action_follow))
+                    }
                 }
-            } else {
-                Button(
-                    onClick = onToggleParticipation,
-                    modifier = Modifier.weight(1.5f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_participate),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                if (isSelected) {
+                    Button(
+                        onClick = onToggleParticipation,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Text(text = stringResource(R.string.action_remove_participation))
+                    }
+                } else {
+                    Button(
+                        onClick = onToggleParticipation,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(text = stringResource(R.string.action_participate))
+                    }
                 }
             }
         }
@@ -278,7 +320,11 @@ fun CompetitionDetailSheetContent(
 private fun SessionDetailRow(
     session: CompetitionSession,
     language: AppLanguage,
-    formattedDate: String
+    formattedDate: String,
+    note: String,
+    onNoteChanged: (String) -> Unit,
+    links: List<EventLink>,
+    onLinksChanged: (List<EventLink>) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -327,7 +373,110 @@ private fun SessionDetailRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            OutlinedTextField(
+                value = note,
+                onValueChange = onNoteChanged,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(text = stringResource(R.string.event_note_label)) },
+                placeholder = { Text(text = stringResource(R.string.event_note_hint)) },
+                minLines = 3
+            )
+            EventLinksEditor(
+                links = links,
+                onLinksChanged = onLinksChanged
+            )
         }
+    }
+}
+
+@Composable
+private fun EventLinksEditor(
+    links: List<EventLink>,
+    onLinksChanged: (List<EventLink>) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var urlError by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    Text(
+        text = stringResource(R.string.event_links_label),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    links.forEachIndexed { index, link ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(
+                onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = link.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(
+                onClick = {
+                    onLinksChanged(links.toMutableList().apply { removeAt(index) })
+                }
+            ) {
+                Text(text = stringResource(R.string.action_remove))
+            }
+        }
+    }
+
+    OutlinedTextField(
+        value = title,
+        onValueChange = { title = it },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(text = stringResource(R.string.event_link_title)) },
+        singleLine = true
+    )
+    OutlinedTextField(
+        value = url,
+        onValueChange = {
+            url = it
+            urlError = false
+        },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(text = stringResource(R.string.event_link_url)) },
+        placeholder = { Text(text = "https://…") },
+        supportingText = if (urlError) {
+            { Text(text = stringResource(R.string.event_link_invalid)) }
+        } else {
+            null
+        },
+        isError = urlError,
+        singleLine = true
+    )
+    TextButton(
+        onClick = {
+            val trimmedUrl = url.trim()
+            val scheme = Uri.parse(trimmedUrl).scheme
+            if (trimmedUrl.isBlank() || scheme !in setOf("http", "https")) {
+                urlError = true
+            } else {
+                onLinksChanged(
+                    links + EventLink(
+                        title = title.trim().ifBlank { trimmedUrl },
+                        url = trimmedUrl
+                    )
+                )
+                title = ""
+                url = ""
+                urlError = false
+            }
+        }
+    ) {
+        Text(text = stringResource(R.string.action_add_link))
     }
 }
 

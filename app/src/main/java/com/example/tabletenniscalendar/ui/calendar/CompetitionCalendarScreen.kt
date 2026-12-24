@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,6 +70,7 @@ import com.example.tabletenniscalendar.data.CalendarEntry
 import com.example.tabletenniscalendar.data.CalendarYearMonth
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
 import com.example.tabletenniscalendar.data.UserSelection
 import com.example.tabletenniscalendar.ui.components.CompetitionDetailSheetContent
@@ -83,9 +85,16 @@ import java.util.Locale
 @Composable
 fun CompetitionCalendarScreen(
     selectedCompetitions: List<Competition>,
+    participatingCompetitionIds: Set<String>,
+    followedCompetitionIds: Set<String>,
     selectedLanguage: AppLanguage,
     onLanguageSelected: (AppLanguage) -> Unit,
     onToggleParticipation: (String) -> Unit,
+    onToggleFollow: (String) -> Unit,
+    eventNotes: Map<String, String>,
+    onEventNoteChanged: (String, String) -> Unit,
+    eventLinks: Map<String, List<EventLink>>,
+    onEventLinksChanged: (String, List<EventLink>) -> Unit,
     onBrowseCompetitions: () -> Unit,
     modifier: Modifier = Modifier,
     today: CalendarDate = remember { CalendarDate.today() }
@@ -95,6 +104,7 @@ fun CompetitionCalendarScreen(
     var selectedDate by remember(today) { mutableStateOf(today) }
     var activeTypeFilter by remember { mutableStateOf<CompetitionType?>(null) }
     var inspectedCompetitionId by remember { mutableStateOf<String?>(null) }
+    var expandedEventId by remember { mutableStateOf<String?>(null) }
 
     val allEntries = remember(selectedCompetitions) {
         selectedCompetitions.flatMap { comp ->
@@ -251,7 +261,21 @@ fun CompetitionCalendarScreen(
                         CalendarEntryCard(
                             entry = entry,
                             language = selectedLanguage,
-                            onClick = { inspectedCompetitionId = entry.competition.id }
+                            isExpanded = expandedEventId == entry.session.id,
+                            isFollowed = entry.competition.id in followedCompetitionIds &&
+                                entry.competition.id !in participatingCompetitionIds,
+                            note = eventNotes[entry.session.id].orEmpty(),
+                            onNoteChanged = { note ->
+                                onEventNoteChanged(entry.session.id, note)
+                            },
+                            onClick = {
+                                expandedEventId = if (expandedEventId == entry.session.id) {
+                                    null
+                                } else {
+                                    entry.session.id
+                                }
+                            },
+                            onDetailsClick = { inspectedCompetitionId = entry.competition.id }
                         )
                     }
                 }
@@ -275,10 +299,22 @@ fun CompetitionCalendarScreen(
                         CalendarEntryCard(
                             entry = entry,
                             language = selectedLanguage,
+                            isExpanded = expandedEventId == entry.session.id,
+                            isFollowed = entry.competition.id in followedCompetitionIds &&
+                                entry.competition.id !in participatingCompetitionIds,
+                            note = eventNotes[entry.session.id].orEmpty(),
+                            onNoteChanged = { note ->
+                                onEventNoteChanged(entry.session.id, note)
+                            },
                             onClick = {
                                 selectedDate = entry.session.date
-                                inspectedCompetitionId = entry.competition.id
-                            }
+                                expandedEventId = if (expandedEventId == entry.session.id) {
+                                    null
+                                } else {
+                                    entry.session.id
+                                }
+                            },
+                            onDetailsClick = { inspectedCompetitionId = entry.competition.id }
                         )
                     }
                 }
@@ -299,12 +335,20 @@ fun CompetitionCalendarScreen(
             CompetitionDetailSheetContent(
                 competition = inspectedCompetition,
                 language = selectedLanguage,
-                isSelected = true,
+                isSelected = inspectedCompetition.id in participatingCompetitionIds,
                 onToggleParticipation = {
                     val id = inspectedCompetition.id
                     inspectedCompetitionId = null
                     onToggleParticipation(id)
                 },
+                isFollowed = inspectedCompetition.id in followedCompetitionIds,
+                onToggleFollow = {
+                    onToggleFollow(inspectedCompetition.id)
+                },
+                eventNotes = eventNotes,
+                onEventNoteChanged = onEventNoteChanged,
+                eventLinks = eventLinks,
+                onEventLinksChanged = onEventLinksChanged,
                 onClose = { inspectedCompetitionId = null }
             )
         }
@@ -690,7 +734,12 @@ private fun NoCompetitionsSelectedCard(onBrowseCompetitions: () -> Unit) {
 private fun CalendarEntryCard(
     entry: CalendarEntry,
     language: AppLanguage,
-    onClick: () -> Unit
+    isExpanded: Boolean,
+    isFollowed: Boolean,
+    note: String,
+    onNoteChanged: (String) -> Unit,
+    onClick: () -> Unit,
+    onDetailsClick: () -> Unit
 ) {
     val competition = entry.competition
     val session = entry.session
@@ -702,7 +751,11 @@ private fun CalendarEntryCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = if (isFollowed) {
+                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
         )
     ) {
         Column(
@@ -787,6 +840,32 @@ private fun CalendarEntryCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (isFollowed) {
+                Text(
+                    text = stringResource(R.string.status_followed),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (isExpanded) {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = onNoteChanged,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(text = stringResource(R.string.event_note_label)) },
+                    placeholder = { Text(text = stringResource(R.string.event_note_hint)) },
+                    minLines = 3
+                )
+                TextButton(
+                    onClick = onDetailsClick,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(text = stringResource(R.string.action_details))
+                }
+            }
         }
     }
 }
@@ -805,9 +884,16 @@ private fun CompetitionCalendarFrenchPreview() {
     TableTennisCalendarTheme(dynamicColor = false) {
         CompetitionCalendarScreen(
             selectedCompetitions = all.filter { it.id in selection.selectedCompetitionIds },
+            participatingCompetitionIds = selection.selectedCompetitionIds,
+            followedCompetitionIds = selection.followedCompetitionIds,
             selectedLanguage = AppLanguage.FRENCH,
             onLanguageSelected = {},
             onToggleParticipation = {},
+            onToggleFollow = {},
+            eventNotes = emptyMap(),
+            onEventNoteChanged = { _, _ -> },
+            eventLinks = emptyMap(),
+            onEventLinksChanged = { _, _ -> },
             onBrowseCompetitions = {},
             today = sampleToday
         )

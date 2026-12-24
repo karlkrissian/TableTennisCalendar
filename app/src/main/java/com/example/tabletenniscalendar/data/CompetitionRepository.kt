@@ -65,6 +65,10 @@ class FakeLeagueCompetitionRepository(
             result += buildNationalCompetitions(countryCode)
         }
 
+        if (CompetitionType.CORPORATE in types && departmentCode == "92") {
+            result += buildCorporateCompetitions(countryCode)
+        }
+
         if (CompetitionType.FRIENDLY in types) {
             result += buildFriendlyCompetitions(countryCode, departmentCode)
         }
@@ -77,39 +81,70 @@ class FakeLeagueCompetitionRepository(
     }
 
     private fun buildInternationalCompetitions(countryCode: String): List<Competition> {
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-        fun session(id: String, labelFr: String, labelEn: String, date: CalendarDate) =
-            CompetitionSession(
-                id = id,
-                label = LocalizedText(labelFr, labelEn),
-                date = date,
-                startTime = "08:30",
-                location = "International venue"
-            )
+        data class WttEvent(
+            val id: String,
+            val title: String,
+            val start: CalendarDate,
+            val end: CalendarDate,
+            val location: String,
+            val url: String
+        )
 
-        return listOf(
+        val events = listOf(
+            WttEvent("wtt_champions_shanghai", "WTT Champions Shanghai", CalendarDate(2027, 1, 19), CalendarDate(2027, 1, 24), "Shanghai, Chine", "https://worldtabletennis.com/eventInfo?eventId=3518"),
+            WttEvent("wtt_contender_lille", "WTT Contender Lille", CalendarDate(2027, 2, 2), CalendarDate(2027, 2, 7), "France", "https://worldtabletennis.com/eventInfo?eventId=3532"),
+            WttEvent("wtt_contender_india", "WTT Contender India", CalendarDate(2027, 2, 9), CalendarDate(2027, 2, 14), "Inde", "https://worldtabletennis.com/eventInfo?eventId=3533"),
+            WttEvent("singapore_smash", "Singapore Smash", CalendarDate(2027, 2, 18), CalendarDate(2027, 2, 28), "Singapour", "https://worldtabletennis.com/eventInfo?eventId=3519"),
+            WttEvent("wtt_contender_taiyuan", "WTT Contender Taiyuan", CalendarDate(2027, 3, 2), CalendarDate(2027, 3, 7), "Taiyuan, Chine", "https://worldtabletennis.com/eventInfo?eventId=3534"),
+            WttEvent("wtt_champions_chongqing", "WTT Champions Chongqing", CalendarDate(2027, 3, 9), CalendarDate(2027, 3, 14), "Chongqing, Chine", "https://worldtabletennis.com/eventInfo?eventId=3520"),
+            WttEvent("wtt_contender_skopje", "WTT Contender Skopje", CalendarDate(2027, 6, 1), CalendarDate(2027, 6, 6), "Skopje, Macédoine du Nord", "https://worldtabletennis.com/eventInfo?eventId=3535"),
+            WttEvent("wtt_star_contender_ljubljana", "WTT Star Contender Ljubljana", CalendarDate(2027, 6, 8), CalendarDate(2027, 6, 13), "Ljubljana, Slovénie", "https://worldtabletennis.com/eventInfo?eventId=3536"),
+            WttEvent("united_states_smash", "United States Smash", CalendarDate(2027, 6, 25), CalendarDate(2027, 7, 4), "États-Unis", "https://worldtabletennis.com/eventInfo?eventId=3521"),
+            WttEvent("wtt_star_contender_brazil", "WTT Star Contender Brazil", CalendarDate(2027, 7, 6), CalendarDate(2027, 7, 11), "São José dos Campos, Brésil", "https://worldtabletennis.com/eventInfo?eventId=3537"),
+            WttEvent("wtt_contender_lagos", "WTT Contender Lagos", CalendarDate(2027, 7, 20), CalendarDate(2027, 7, 25), "Lagos, Nigéria", "https://worldtabletennis.com/eventInfo?eventId=3538"),
+            WttEvent("europe_smash", "Europe Smash", CalendarDate(2027, 8, 5), CalendarDate(2027, 8, 15), "Lieu à confirmer", "https://worldtabletennis.com/eventInfo?eventId=3522"),
+            WttEvent("wtt_contender_zagreb", "WTT Contender Zagreb", CalendarDate(2027, 8, 17), CalendarDate(2027, 8, 22), "Zagreb, Croatie", "https://worldtabletennis.com/eventInfo?eventId=3539"),
+            WttEvent("wtt_champions_astana", "WTT Champions Astana", CalendarDate(2027, 8, 24), CalendarDate(2027, 8, 29), "Kazakhstan", "https://worldtabletennis.com/eventInfo?eventId=3523"),
+            WttEvent("wtt_contender_panagyurishte", "WTT Contender Panagyurishte", CalendarDate(2027, 8, 30), CalendarDate(2027, 9, 4), "Panagyurishte, Bulgarie", "https://worldtabletennis.com/eventInfo?eventId=3541"),
+            WttEvent("wtt_champions_japan", "WTT Champions Japan", CalendarDate(2027, 8, 31), CalendarDate(2027, 9, 5), "Japon", "https://worldtabletennis.com/eventInfo?eventId=3524"),
+            WttEvent("wtt_contender_almaty", "WTT Contender Almaty", CalendarDate(2027, 9, 7), CalendarDate(2027, 9, 12), "Almaty, Kazakhstan", "https://worldtabletennis.com/eventInfo?eventId=3542"),
+            WttEvent("wtt_champions_asia", "WTT Champions Asia", CalendarDate(2027, 9, 14), CalendarDate(2027, 9, 19), "Lieu à confirmer", "https://worldtabletennis.com/eventInfo?eventId=3525"),
+            WttEvent("china_smash", "China Smash", CalendarDate(2027, 9, 30), CalendarDate(2027, 10, 10), "Pékin, Chine", "https://worldtabletennis.com/eventInfo?eventId=3526"),
+            WttEvent("wtt_star_contender_asia", "WTT Star Contender Asia", CalendarDate(2027, 10, 26), CalendarDate(2027, 10, 31), "Lieu à confirmer", "https://worldtabletennis.com/eventInfo?eventId=3557"),
+            WttEvent("wtt_champions_france", "WTT Champions France", CalendarDate(2027, 11, 2), CalendarDate(2027, 11, 7), "France", "https://worldtabletennis.com/eventInfo?eventId=3528"),
+            WttEvent("wtt_star_contender_germany", "WTT Star Contender Germany", CalendarDate(2027, 11, 9), CalendarDate(2027, 11, 14), "Allemagne", "https://worldtabletennis.com/eventInfo?eventId=3543"),
+            WttEvent("wtt_contender_istanbul", "WTT Contender Istanbul", CalendarDate(2027, 11, 16), CalendarDate(2027, 11, 21), "Istanbul, Turquie", "https://worldtabletennis.com/eventInfo?eventId=3544"),
+            WttEvent("wtt_finals_hong_kong", "WTT Finals Hong Kong", CalendarDate(2027, 12, 7), CalendarDate(2027, 12, 12), "Hong Kong", "https://worldtabletennis.com/eventInfo?eventId=3529")
+        )
+
+        return events.map { event ->
             Competition(
-                id = "international_wtt_series",
+                id = event.id,
                 sport = Sport.TABLE_TENNIS,
                 type = CompetitionType.INTERNATIONAL,
                 countryCode = countryCode,
                 leagueName = "World Table Tennis",
-                title = LocalizedText("Circuit international WTT", "International WTT Series"),
-                format = LocalizedText("Individuel • 3 étapes", "Individual • 3 stages"),
+                title = LocalizedText(event.title, event.title),
+                format = LocalizedText("Évènement international WTT", "International WTT event"),
                 level = LocalizedText("International", "International"),
                 description = LocalizedText(
-                    "Étapes internationales de tennis de table.",
-                    "International table tennis events."
+                    "Évènement officiel du circuit World Table Tennis.",
+                    "Official World Table Tennis circuit event."
                 ),
                 isIndividual = true,
                 sessions = listOf(
-                    session("international_wtt_1", "Étape 1", "Stage 1", referenceDate.plusDays(7)),
-                    session("international_wtt_2", "Étape 2", "Stage 2", dayIn(next, 12)),
-                    session("international_wtt_3", "Étape 3", "Stage 3", dayIn(next2, 18))
-                )
+                    CompetitionSession(
+                        id = "${event.id}_session",
+                        label = LocalizedText("Épreuve", "Event"),
+                        date = event.start,
+                        endDate = event.end.takeIf { it != event.start },
+                        startTime = "08:30",
+                        location = event.location
+                    )
+                ),
+                officialUrl = event.url
             )
-        )
+        }
     }
 
     private fun buildDepartmentalCompetitions(
@@ -398,6 +433,80 @@ class FakeLeagueCompetitionRepository(
                         location = "Palais des Sports de Lyon"
                     )
                 )
+            )
+        )
+    }
+
+    private fun buildCorporateCompetitions(countryCode: String): List<Competition> {
+        val next = referenceDate.yearMonth.plusMonths(1)
+        val next2 = referenceDate.yearMonth.plusMonths(2)
+        val sessions = { prefix: String ->
+            listOf(
+                CompetitionSession(
+                    id = "${prefix}_j1",
+                    label = LocalizedText("Journée 1", "Matchday 1"),
+                    date = dayIn(next, 8),
+                    startTime = "19:30",
+                    location = "Gymnase départemental des Hauts-de-Seine"
+                ),
+                CompetitionSession(
+                    id = "${prefix}_j2",
+                    label = LocalizedText("Journée 2", "Matchday 2"),
+                    date = dayIn(next2, 12),
+                    startTime = "19:30",
+                    location = "Gymnase départemental des Hauts-de-Seine"
+                )
+            )
+        }
+
+        fun competition(
+            id: String,
+            titleFr: String,
+            titleEn: String,
+            gender: CompetitionGender,
+            descriptionFr: String,
+            descriptionEn: String
+        ) = Competition(
+            id = id,
+            sport = Sport.TABLE_TENNIS,
+            type = CompetitionType.CORPORATE,
+            ageCategories = setOf(AgeCategory.ALL_AGES),
+            countryCode = countryCode,
+            departmentCode = "92",
+            leagueName = "Corpo Tennis de Table des Hauts-de-Seine",
+            title = LocalizedText(titleFr, titleEn),
+            format = LocalizedText("Équipes • 2 journées", "Teams • 2 matchdays"),
+            level = LocalizedText("Corpo 92", "Hauts-de-Seine corporate league"),
+            description = LocalizedText(descriptionFr, descriptionEn),
+            isIndividual = false,
+            sessions = sessions(id),
+            gender = gender
+        )
+
+        return listOf(
+            competition(
+                id = "corpo_92_men",
+                titleFr = "Championnat Corpo 92 — Masculin",
+                titleEn = "Hauts-de-Seine Corporate League — Men",
+                gender = CompetitionGender.MEN,
+                descriptionFr = "Compétition corpo départementale réservée aux équipes masculines.",
+                descriptionEn = "Departmental corporate competition for men's teams."
+            ),
+            competition(
+                id = "corpo_92_women",
+                titleFr = "Championnat Corpo 92 — Féminin",
+                titleEn = "Hauts-de-Seine Corporate League — Women",
+                gender = CompetitionGender.WOMEN,
+                descriptionFr = "Compétition corpo départementale réservée aux équipes féminines.",
+                descriptionEn = "Departmental corporate competition for women's teams."
+            ),
+            competition(
+                id = "corpo_92_mixed",
+                titleFr = "Championnat Corpo 92 — Mixte",
+                titleEn = "Hauts-de-Seine Corporate League — Mixed",
+                gender = CompetitionGender.MIXED,
+                descriptionFr = "Compétition corpo départementale ouverte aux équipes mixtes.",
+                descriptionEn = "Departmental corporate competition for mixed teams."
             )
         )
     }

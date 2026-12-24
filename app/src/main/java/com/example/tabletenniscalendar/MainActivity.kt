@@ -29,7 +29,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.example.tabletenniscalendar.data.AgeCategory
 import com.example.tabletenniscalendar.data.CompetitionRepository
+import com.example.tabletenniscalendar.data.CompetitionNotesPreferences
+import com.example.tabletenniscalendar.data.EventLink
+import com.example.tabletenniscalendar.data.EventLinksPreferences
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
+import com.example.tabletenniscalendar.data.PlayerGender
 import com.example.tabletenniscalendar.data.LanguagePreferences
 import com.example.tabletenniscalendar.data.UserSelectionPreferences
 import com.example.tabletenniscalendar.data.withLanguage
@@ -62,6 +66,12 @@ class MainActivity : ComponentActivity() {
             var userSelection by remember {
                 mutableStateOf(UserSelectionPreferences.load(baseContext))
             }
+            var competitionNotes by remember {
+                mutableStateOf(CompetitionNotesPreferences.load(baseContext))
+            }
+            var eventLinks by remember {
+                mutableStateOf(EventLinksPreferences.load(baseContext))
+            }
             var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
 
             val localizedContext = remember(baseContext, selectedLanguage) {
@@ -73,10 +83,35 @@ class MainActivity : ComponentActivity() {
                 UserSelectionPreferences.save(baseContext, newSelection)
             }
 
+            fun updateCompetitionNote(competitionId: String, note: String) {
+                val updatedNotes = competitionNotes.toMutableMap().apply {
+                    if (note.isBlank()) {
+                        remove(competitionId)
+                    } else {
+                        put(competitionId, note)
+                    }
+                }
+                competitionNotes = updatedNotes
+                CompetitionNotesPreferences.save(baseContext, updatedNotes)
+            }
+
+            fun updateEventLinks(eventId: String, links: List<EventLink>) {
+                val updatedLinks = eventLinks.toMutableMap().apply {
+                    if (links.isEmpty()) {
+                        remove(eventId)
+                    } else {
+                        put(eventId, links)
+                    }
+                }
+                eventLinks = updatedLinks
+                EventLinksPreferences.save(baseContext, updatedLinks)
+            }
+
             val availableCompetitions = remember(
                 userSelection.selectedSports,
                 userSelection.selectedTypes,
                 userSelection.selectedAgeCategory,
+                userSelection.selectedGender,
                 userSelection.countryCode,
                 userSelection.departmentCode
             ) {
@@ -87,6 +122,7 @@ class MainActivity : ComponentActivity() {
                     departmentCode = userSelection.departmentCode
                 ).filter { competition ->
                     competition.matchesAgeCategory(userSelection.selectedAgeCategory)
+                        && competition.matchesGender(userSelection.selectedGender)
                 }
             }
 
@@ -96,6 +132,16 @@ class MainActivity : ComponentActivity() {
             ) {
                 availableCompetitions.filter { it.id in userSelection.selectedCompetitionIds }
             }
+            val calendarCompetitions = remember(
+                availableCompetitions,
+                userSelection.selectedCompetitionIds,
+                userSelection.followedCompetitionIds
+            ) {
+                availableCompetitions.filter {
+                    it.id in userSelection.selectedCompetitionIds ||
+                        it.id in userSelection.followedCompetitionIds
+                }
+            }
 
             val onToggleParticipation: (String) -> Unit = { competitionId ->
                 val updatedIds = if (competitionId in userSelection.selectedCompetitionIds) {
@@ -104,6 +150,14 @@ class MainActivity : ComponentActivity() {
                     userSelection.selectedCompetitionIds + competitionId
                 }
                 updateSelection(userSelection.copy(selectedCompetitionIds = updatedIds))
+            }
+            val onToggleFollow: (String) -> Unit = { competitionId ->
+                val updatedIds = if (competitionId in userSelection.followedCompetitionIds) {
+                    userSelection.followedCompetitionIds - competitionId
+                } else {
+                    userSelection.followedCompetitionIds + competitionId
+                }
+                updateSelection(userSelection.copy(followedCompetitionIds = updatedIds))
             }
 
             val onLanguageSelected: (com.example.tabletenniscalendar.data.AppLanguage) -> Unit = { newLanguage ->
@@ -165,10 +219,17 @@ class MainActivity : ComponentActivity() {
                         when (activeTab) {
                             AppTab.CALENDAR -> {
                                 CompetitionCalendarScreen(
-                                    selectedCompetitions = selectedCompetitions,
+                                    selectedCompetitions = calendarCompetitions,
+                                    participatingCompetitionIds = userSelection.selectedCompetitionIds,
+                                    followedCompetitionIds = userSelection.followedCompetitionIds,
                                     selectedLanguage = selectedLanguage,
                                     onLanguageSelected = onLanguageSelected,
                                     onToggleParticipation = onToggleParticipation,
+                                    onToggleFollow = onToggleFollow,
+                                    eventNotes = competitionNotes,
+                                    onEventNoteChanged = ::updateCompetitionNote,
+                                    eventLinks = eventLinks,
+                                    onEventLinksChanged = ::updateEventLinks,
                                     onBrowseCompetitions = { activeTab = AppTab.COMPETITIONS },
                                     modifier = contentModifier
                                 )
@@ -181,6 +242,11 @@ class MainActivity : ComponentActivity() {
                                     selectedLanguage = selectedLanguage,
                                     onLanguageSelected = onLanguageSelected,
                                     onToggleParticipation = onToggleParticipation,
+                                    onToggleFollow = onToggleFollow,
+                                    eventNotes = competitionNotes,
+                                    onEventNoteChanged = ::updateCompetitionNote,
+                                    eventLinks = eventLinks,
+                                    onEventLinksChanged = ::updateEventLinks,
                                     onEditPreferences = { activeTab = AppTab.PREFERENCES },
                                     modifier = contentModifier
                                 )
@@ -212,6 +278,9 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onAgeCategorySelected = { ageCategory ->
                                         updateSelection(userSelection.copy(selectedAgeCategory = ageCategory))
+                                    },
+                                    onGenderSelected = { gender ->
+                                        updateSelection(userSelection.copy(selectedGender = gender))
                                     },
                                     onCountrySelected = { countryCode ->
                                         val defaultDept = com.example.tabletenniscalendar.data.GeographyCatalog

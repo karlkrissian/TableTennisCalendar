@@ -53,6 +53,7 @@ import com.example.tabletenniscalendar.data.AppLanguage
 import com.example.tabletenniscalendar.data.CalendarDate
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
 import com.example.tabletenniscalendar.data.GeographyCatalog
 import com.example.tabletenniscalendar.data.UserSelection
@@ -75,6 +76,11 @@ fun CompetitionsCatalogScreen(
     selectedLanguage: AppLanguage,
     onLanguageSelected: (AppLanguage) -> Unit,
     onToggleParticipation: (String) -> Unit,
+    onToggleFollow: (String) -> Unit,
+    eventNotes: Map<String, String>,
+    onEventNoteChanged: (String, String) -> Unit,
+    eventLinks: Map<String, List<EventLink>>,
+    onEventLinksChanged: (String, List<EventLink>) -> Unit,
     onEditPreferences: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -246,6 +252,8 @@ fun CompetitionsCatalogScreen(
                         language = selectedLanguage,
                         isSelected = competition.id in selection.selectedCompetitionIds,
                         onToggleParticipation = { onToggleParticipation(competition.id) },
+                        isFollowed = competition.id in selection.followedCompetitionIds,
+                        onToggleFollow = { onToggleFollow(competition.id) },
                         onClick = { inspectedCompetitionId = competition.id }
                     )
                 }
@@ -268,6 +276,12 @@ fun CompetitionsCatalogScreen(
                 language = selectedLanguage,
                 isSelected = inspectedCompetition.id in selection.selectedCompetitionIds,
                 onToggleParticipation = { onToggleParticipation(inspectedCompetition.id) },
+                isFollowed = inspectedCompetition.id in selection.followedCompetitionIds,
+                onToggleFollow = { onToggleFollow(inspectedCompetition.id) },
+                eventNotes = eventNotes,
+                onEventNoteChanged = onEventNoteChanged,
+                eventLinks = eventLinks,
+                onEventLinksChanged = onEventLinksChanged,
                 onClose = { inspectedCompetitionId = null }
             )
         }
@@ -280,6 +294,8 @@ private fun CatalogCompetitionCard(
     language: AppLanguage,
     isSelected: Boolean,
     onToggleParticipation: () -> Unit,
+    isFollowed: Boolean,
+    onToggleFollow: () -> Unit,
     onClick: () -> Unit
 ) {
     val sessions = remember(competition) { competition.sortedSessions() }
@@ -382,37 +398,44 @@ private fun CatalogCompetitionCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (isSelected) {
-                    Button(
-                        onClick = onToggleParticipation,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check_circle),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_participating),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isFollowed) {
+                        Button(
+                            onClick = onToggleFollow,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = stringResource(R.string.action_following))
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onToggleFollow,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = stringResource(R.string.action_follow))
+                        }
                     }
-                } else {
-                    OutlinedButton(
-                        onClick = onToggleParticipation,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_participate),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    if (isSelected) {
+                        Button(
+                            onClick = onToggleParticipation,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = stringResource(R.string.action_participating))
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onToggleParticipation,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = stringResource(R.string.action_participate))
+                        }
                     }
                 }
             }
@@ -439,6 +462,11 @@ private fun CompetitionsCatalogFrenchPreview() {
             selectedLanguage = AppLanguage.FRENCH,
             onLanguageSelected = {},
             onToggleParticipation = {},
+            onToggleFollow = {},
+            eventNotes = emptyMap(),
+            onEventNoteChanged = { _, _ -> },
+            eventLinks = emptyMap(),
+            onEventLinksChanged = { _, _ -> },
             onEditPreferences = {}
         )
     }

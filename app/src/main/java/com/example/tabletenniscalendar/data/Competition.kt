@@ -30,10 +30,27 @@ enum class CompetitionType(
     NATIONAL(R.string.type_national),
     REGIONAL(R.string.type_regional),
     DEPARTMENTAL(R.string.type_departmental, requiresDepartment = true),
+    CORPORATE(R.string.type_corporate, requiresDepartment = true),
     FRIENDLY(R.string.type_friendly);
 
     companion object {
         fun fromName(name: String?): CompetitionType? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
+enum class CompetitionGender {
+    MEN,
+    WOMEN,
+    MIXED
+}
+
+enum class PlayerGender(@param:StringRes val labelRes: Int) {
+    MEN(R.string.gender_men),
+    WOMEN(R.string.gender_women);
+
+    companion object {
+        fun fromName(name: String?): PlayerGender? =
             entries.firstOrNull { it.name == name }
     }
 }
@@ -103,7 +120,9 @@ data class Competition(
     val rankingCoefficient: Double? = null,
     val description: LocalizedText,
     val isIndividual: Boolean,
-    val sessions: List<CompetitionSession>
+    val sessions: List<CompetitionSession>,
+    val gender: CompetitionGender = CompetitionGender.MIXED,
+    val officialUrl: String? = null
 ) {
     fun sortedSessions(): List<CompetitionSession> =
         sessions.sortedWith(compareBy<CompetitionSession> { it.date }.thenBy { it.startTime })
@@ -112,6 +131,11 @@ data class Competition(
         selected == AgeCategory.ALL_AGES ||
             AgeCategory.ALL_AGES in ageCategories ||
             selected in ageCategories
+
+    fun matchesGender(selected: PlayerGender): Boolean =
+        gender == CompetitionGender.MIXED ||
+            (gender == CompetitionGender.MEN && selected == PlayerGender.MEN) ||
+            (gender == CompetitionGender.WOMEN && selected == PlayerGender.WOMEN)
 }
 
 /**
