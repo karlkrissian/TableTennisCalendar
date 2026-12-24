@@ -1,4 +1,4 @@
-package com.example.testapp.ui.catalog
+package com.example.tabletenniscalendar.ui.catalog
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,19 +48,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.testapp.R
-import com.example.testapp.data.AppLanguage
-import com.example.testapp.data.CalendarDate
-import com.example.testapp.data.Competition
-import com.example.testapp.data.CompetitionType
-import com.example.testapp.data.FakeLeagueCompetitionRepository
-import com.example.testapp.data.GeographyCatalog
-import com.example.testapp.data.UserSelection
-import com.example.testapp.ui.components.CompetitionDetailSheetContent
-import com.example.testapp.ui.components.CompetitionFormatBadge
-import com.example.testapp.ui.components.CompetitionTypeBadge
-import com.example.testapp.ui.components.LanguageMenuButton
-import com.example.testapp.ui.theme.TestAppTheme
+import com.example.tabletenniscalendar.R
+import com.example.tabletenniscalendar.data.AppLanguage
+import com.example.tabletenniscalendar.data.CalendarDate
+import com.example.tabletenniscalendar.data.Competition
+import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
+import com.example.tabletenniscalendar.data.GeographyCatalog
+import com.example.tabletenniscalendar.data.UserSelection
+import com.example.tabletenniscalendar.ui.components.CompetitionDetailSheetContent
+import com.example.tabletenniscalendar.ui.components.CompetitionFormatBadge
+import com.example.tabletenniscalendar.ui.components.CompetitionTypeBadge
+import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
+import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 
 private enum class CatalogFilter {
     ALL,
@@ -432,7 +432,7 @@ private fun CompetitionsCatalogFrenchPreview() {
         countryCode = selection.countryCode,
         departmentCode = selection.departmentCode
     )
-    TestAppTheme(dynamicColor = false) {
+    TableTennisCalendarTheme(dynamicColor = false) {
         CompetitionsCatalogScreen(
             competitions = data,
             selection = selection,

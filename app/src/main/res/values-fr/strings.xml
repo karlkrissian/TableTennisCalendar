@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">SportCalendar</string>
+    <string name="app_name">TableTennisCalendar</string>
     <string name="nav_calendar">Calendrier</string>
     <string name="nav_competitions">Compétitions</string>
     <string name="nav_setup">Préférences</string>

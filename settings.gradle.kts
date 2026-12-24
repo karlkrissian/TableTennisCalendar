@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SportCalendar"
+rootProject.name = "TableTennisCalendar"
 include(":app")

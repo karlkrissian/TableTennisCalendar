@@ -1,4 +1,4 @@
-package com.example.testapp.data
+package com.example.tabletenniscalendar.data
 
 private const val PING92_CALENDAR_URL =
     "https://www.ping92.com/docman/sportif/3280-calendrier-departemental-26-27-v10-12-2026/file/"

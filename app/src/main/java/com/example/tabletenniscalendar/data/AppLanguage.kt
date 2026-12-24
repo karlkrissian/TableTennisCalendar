@@ -1,4 +1,4 @@
-package com.example.testapp.data
+package com.example.tabletenniscalendar.data
 
 import android.content.Context
 import android.content.res.Configuration

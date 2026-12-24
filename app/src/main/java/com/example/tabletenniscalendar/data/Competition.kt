@@ -1,7 +1,7 @@
-package com.example.testapp.data
+package com.example.tabletenniscalendar.data
 
 import androidx.annotation.StringRes
-import com.example.testapp.R
+import com.example.tabletenniscalendar.R
 import java.util.Locale
 
 /**

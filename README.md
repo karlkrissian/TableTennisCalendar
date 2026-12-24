@@ -1,6 +1,6 @@
-# SportCalendar
+# TableTennisCalendar
 
-SportCalendar is an Android application for planning table-tennis competitions.
+TableTennisCalendar is an Android application for planning table-tennis competitions.
 
 ## Features
 
@@ -30,8 +30,8 @@ Run unit tests:
 .\gradlew.bat app:testDebugUnitTest
 ```
 
-The application package is `com.example.testapp`. The user-facing application name is
-`SportCalendar`.
+The application package is `com.example.tabletenniscalendar`. The user-facing application name is
+`TableTennisCalendar`.
 
 ## Data sources
 

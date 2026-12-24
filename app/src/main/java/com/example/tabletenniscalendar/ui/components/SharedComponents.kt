@@ -1,4 +1,4 @@
-package com.example.testapp.ui.components
+package com.example.tabletenniscalendar.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.testapp.R
-import com.example.testapp.data.AppLanguage
-import com.example.testapp.data.Competition
-import com.example.testapp.data.CompetitionSession
-import com.example.testapp.data.CompetitionType
+import com.example.tabletenniscalendar.R
+import com.example.tabletenniscalendar.data.AppLanguage
+import com.example.tabletenniscalendar.data.Competition
+import com.example.tabletenniscalendar.data.CompetitionSession
+import com.example.tabletenniscalendar.data.CompetitionType
 
 @Composable
 fun LanguageMenuButton(

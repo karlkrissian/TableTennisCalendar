@@ -1,4 +1,4 @@
-package com.example.testapp.data
+package com.example.tabletenniscalendar.data
 
 private const val PARIS_TT_CALENDAR_ARTICLE_URL =
     "https://www.paristt.com/le-calendrier-2026-2027-est-en-ligne/"

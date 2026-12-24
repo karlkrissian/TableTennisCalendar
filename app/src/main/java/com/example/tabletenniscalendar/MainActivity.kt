@@ -1,4 +1,4 @@
-package com.example.testapp
+package com.example.tabletenniscalendar
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,16 +27,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.example.testapp.data.AgeCategory
-import com.example.testapp.data.CompetitionRepository
-import com.example.testapp.data.FakeLeagueCompetitionRepository
-import com.example.testapp.data.LanguagePreferences
-import com.example.testapp.data.UserSelectionPreferences
-import com.example.testapp.data.withLanguage
-import com.example.testapp.ui.calendar.CompetitionCalendarScreen
-import com.example.testapp.ui.catalog.CompetitionsCatalogScreen
-import com.example.testapp.ui.setup.PreferencesScreen
-import com.example.testapp.ui.theme.TestAppTheme
+import com.example.tabletenniscalendar.data.AgeCategory
+import com.example.tabletenniscalendar.data.CompetitionRepository
+import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
+import com.example.tabletenniscalendar.data.LanguagePreferences
+import com.example.tabletenniscalendar.data.UserSelectionPreferences
+import com.example.tabletenniscalendar.data.withLanguage
+import com.example.tabletenniscalendar.ui.calendar.CompetitionCalendarScreen
+import com.example.tabletenniscalendar.ui.catalog.CompetitionsCatalogScreen
+import com.example.tabletenniscalendar.ui.setup.PreferencesScreen
+import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 
 private enum class AppTab(
     @param:StringRes val labelRes: Int,
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
                 baseContext.withLanguage(selectedLanguage)
             }
 
-            fun updateSelection(newSelection: com.example.testapp.data.UserSelection) {
+            fun updateSelection(newSelection: com.example.tabletenniscalendar.data.UserSelection) {
                 userSelection = newSelection
                 UserSelectionPreferences.save(baseContext, newSelection)
             }
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 updateSelection(userSelection.copy(selectedCompetitionIds = updatedIds))
             }
 
-            val onLanguageSelected: (com.example.testapp.data.AppLanguage) -> Unit = { newLanguage ->
+            val onLanguageSelected: (com.example.tabletenniscalendar.data.AppLanguage) -> Unit = { newLanguage ->
                 selectedLanguage = newLanguage
                 LanguagePreferences.save(baseContext, newLanguage)
             }
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedContext.resources.configuration
             ) {
-                TestAppTheme {
+                TableTennisCalendarTheme {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         bottomBar = {
@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
                                         updateSelection(userSelection.copy(selectedAgeCategory = ageCategory))
                                     },
                                     onCountrySelected = { countryCode ->
-                                        val defaultDept = com.example.testapp.data.GeographyCatalog
+                                        val defaultDept = com.example.tabletenniscalendar.data.GeographyCatalog
                                             .findCountry(countryCode)
                                             .departments
                                             .firstOrNull()

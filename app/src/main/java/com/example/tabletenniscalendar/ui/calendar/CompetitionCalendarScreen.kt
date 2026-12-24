@@ -1,4 +1,4 @@
-package com.example.testapp.ui.calendar
+package com.example.tabletenniscalendar.ui.calendar
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -62,21 +62,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.testapp.R
-import com.example.testapp.data.AppLanguage
-import com.example.testapp.data.CalendarDate
-import com.example.testapp.data.CalendarEntry
-import com.example.testapp.data.CalendarYearMonth
-import com.example.testapp.data.Competition
-import com.example.testapp.data.CompetitionType
-import com.example.testapp.data.FakeLeagueCompetitionRepository
-import com.example.testapp.data.UserSelection
-import com.example.testapp.ui.components.CompetitionDetailSheetContent
-import com.example.testapp.ui.components.CompetitionFormatBadge
-import com.example.testapp.ui.components.CompetitionTypeBadge
-import com.example.testapp.ui.components.LanguageMenuButton
-import com.example.testapp.ui.components.typeAccentColor
-import com.example.testapp.ui.theme.TestAppTheme
+import com.example.tabletenniscalendar.R
+import com.example.tabletenniscalendar.data.AppLanguage
+import com.example.tabletenniscalendar.data.CalendarDate
+import com.example.tabletenniscalendar.data.CalendarEntry
+import com.example.tabletenniscalendar.data.CalendarYearMonth
+import com.example.tabletenniscalendar.data.Competition
+import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
+import com.example.tabletenniscalendar.data.UserSelection
+import com.example.tabletenniscalendar.ui.components.CompetitionDetailSheetContent
+import com.example.tabletenniscalendar.ui.components.CompetitionFormatBadge
+import com.example.tabletenniscalendar.ui.components.CompetitionTypeBadge
+import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
+import com.example.tabletenniscalendar.ui.components.typeAccentColor
+import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -802,7 +802,7 @@ private fun CompetitionCalendarFrenchPreview() {
         countryCode = selection.countryCode,
         departmentCode = selection.departmentCode
     )
-    TestAppTheme(dynamicColor = false) {
+    TableTennisCalendarTheme(dynamicColor = false) {
         CompetitionCalendarScreen(
             selectedCompetitions = all.filter { it.id in selection.selectedCompetitionIds },
             selectedLanguage = AppLanguage.FRENCH,

@@ -1,4 +1,4 @@
-package com.example.testapp.data
+package com.example.tabletenniscalendar.data
 
 /**
  * Contract for fetching competitions published by departmental, regional, or national leagues.

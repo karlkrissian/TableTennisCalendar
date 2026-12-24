@@ -1,4 +1,4 @@
-package com.example.testapp.ui.setup
+package com.example.tabletenniscalendar.ui.setup
 
 import android.content.Intent
 import android.net.Uri
@@ -55,16 +55,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.testapp.R
-import com.example.testapp.data.AgeCategory
-import com.example.testapp.data.AppLanguage
-import com.example.testapp.data.CompetitionType
-import com.example.testapp.data.Department
-import com.example.testapp.data.GeographyCatalog
-import com.example.testapp.data.Sport
-import com.example.testapp.data.UserSelection
-import com.example.testapp.ui.components.LanguageMenuButton
-import com.example.testapp.ui.theme.TestAppTheme
+import com.example.tabletenniscalendar.R
+import com.example.tabletenniscalendar.data.AgeCategory
+import com.example.tabletenniscalendar.data.AppLanguage
+import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.Department
+import com.example.tabletenniscalendar.data.GeographyCatalog
+import com.example.tabletenniscalendar.data.Sport
+import com.example.tabletenniscalendar.data.UserSelection
+import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
+import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -513,7 +513,7 @@ private fun DepartmentPickerSheetContent(
 @Preview(name = "Preferences French", locale = "fr", showBackground = true)
 @Composable
 private fun PreferencesFrenchPreview() {
-    TestAppTheme(dynamicColor = false) {
+    TableTennisCalendarTheme(dynamicColor = false) {
         PreferencesScreen(
             selection = UserSelection(),
             matchingCompetitionsCount = 3,

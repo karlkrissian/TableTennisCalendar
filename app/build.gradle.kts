@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.testapp"
+    namespace = "com.example.tabletenniscalendar"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.testapp"
+        applicationId = "com.example.tabletenniscalendar"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
