@@ -59,8 +59,10 @@ import com.example.tabletenniscalendar.R
 import com.example.tabletenniscalendar.data.AgeCategory
 import com.example.tabletenniscalendar.data.AppLanguage
 import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.ClubCatalog
 import com.example.tabletenniscalendar.data.Department
 import com.example.tabletenniscalendar.data.GeographyCatalog
+import com.example.tabletenniscalendar.data.PlayerGender
 import com.example.tabletenniscalendar.data.Sport
 import com.example.tabletenniscalendar.data.UserSelection
 import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
@@ -76,6 +78,7 @@ fun PreferencesScreen(
     onToggleSport: (Sport) -> Unit,
     onToggleCompetitionType: (CompetitionType) -> Unit,
     onAgeCategorySelected: (AgeCategory) -> Unit,
+    onGenderSelected: (PlayerGender) -> Unit,
     onCountrySelected: (String) -> Unit,
     onDepartmentSelected: (String) -> Unit,
     onClubNameChanged: (String) -> Unit,
@@ -92,6 +95,7 @@ fun PreferencesScreen(
 
     var showCountryMenu by remember { mutableStateOf(false) }
     var showDepartmentSheet by remember { mutableStateOf(false) }
+    var showClubMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val officialClubFinderUrl = "https://www.fftt.com/site/structures/clubs"
 
@@ -225,6 +229,38 @@ fun PreferencesScreen(
                 }
             }
 
+            item(key = "gender_card") {
+                SectionCard(
+                    title = stringResource(R.string.setup_gender_section),
+                    subtitle = stringResource(R.string.setup_gender_hint)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PlayerGender.entries.forEach { gender ->
+                            val isSelected = selection.selectedGender == gender
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onGenderSelected(gender) },
+                                leadingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check_circle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                label = { Text(text = stringResource(gender.labelRes)) }
+                            )
+                        }
+                    }
+                }
+            }
+
             if (showDepartmentSection) {
                 item(key = "location_card") {
                     SectionCard(
@@ -268,6 +304,38 @@ fun PreferencesScreen(
                                 placeholder = { Text(text = stringResource(R.string.setup_club_hint)) },
                                 singleLine = true
                             )
+                            val localClubs = selectedDepartment?.let {
+                                ClubCatalog.clubsForDepartment(it.code)
+                            }.orEmpty()
+                            if (localClubs.isNotEmpty()) {
+                                Box {
+                                    TextButton(
+                                        onClick = { showClubMenu = true }
+                                    ) {
+                                        Text(text = stringResource(R.string.setup_club_choose))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showClubMenu,
+                                        onDismissRequest = { showClubMenu = false }
+                                    ) {
+                                        localClubs.forEach { club ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = club.name,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                onClick = {
+                                                    onClubNameChanged(club.name)
+                                                    showClubMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             TextButton(
                                 onClick = {
                                     context.startActivity(
@@ -522,6 +590,7 @@ private fun PreferencesFrenchPreview() {
             onToggleSport = {},
             onToggleCompetitionType = {},
             onAgeCategorySelected = {},
+            onGenderSelected = {},
             onCountrySelected = {},
             onDepartmentSelected = {},
             onClubNameChanged = {},
