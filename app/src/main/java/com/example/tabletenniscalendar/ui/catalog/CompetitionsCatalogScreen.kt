@@ -300,6 +300,11 @@ private fun CatalogCompetitionCard(
 ) {
     val sessions = remember(competition) { competition.sortedSessions() }
     val locale = language.locale
+    val department = remember(competition.countryCode, competition.departmentCode) {
+        competition.departmentCode?.let {
+            GeographyCatalog.findDepartment(competition.countryCode, it)
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -354,6 +359,13 @@ private fun CatalogCompetitionCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                department?.let {
+                    Text(
+                        text = it.displayName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text(
                     text = "${stringResource(R.string.detail_coefficient)} : " +
                         (competition.rankingCoefficient?.toString()

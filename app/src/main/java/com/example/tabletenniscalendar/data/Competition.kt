@@ -31,6 +31,8 @@ enum class CompetitionType(
     REGIONAL(R.string.type_regional),
     DEPARTMENTAL(R.string.type_departmental, requiresDepartment = true),
     CORPORATE(R.string.type_corporate, requiresDepartment = true),
+    CLUB_NATIONAL(R.string.type_club_national),
+    ILE_DE_FRANCE(R.string.type_ile_de_france),
     FRIENDLY(R.string.type_friendly);
 
     companion object {

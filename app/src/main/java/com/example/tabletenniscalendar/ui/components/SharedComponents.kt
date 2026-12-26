@@ -47,6 +47,7 @@ import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionSession
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.EventLink
+import com.example.tabletenniscalendar.data.GeographyCatalog
 
 @Composable
 fun LanguageMenuButton(
@@ -108,6 +109,8 @@ fun typeAccentColor(type: CompetitionType): Color {
         CompetitionType.CORPORATE -> MaterialTheme.colorScheme.secondary
         CompetitionType.REGIONAL -> MaterialTheme.colorScheme.tertiary
         CompetitionType.NATIONAL -> MaterialTheme.colorScheme.secondary
+        CompetitionType.CLUB_NATIONAL -> MaterialTheme.colorScheme.tertiary
+        CompetitionType.ILE_DE_FRANCE -> MaterialTheme.colorScheme.primary
         CompetitionType.FRIENDLY -> MaterialTheme.colorScheme.outline
     }
 }
@@ -125,6 +128,10 @@ fun CompetitionTypeBadge(type: CompetitionType) {
             MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         CompetitionType.NATIONAL ->
             MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        CompetitionType.CLUB_NATIONAL ->
+            MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        CompetitionType.ILE_DE_FRANCE ->
+            MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         CompetitionType.FRIENDLY ->
             MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -205,6 +212,15 @@ fun CompetitionDetailSheetContent(
                 label = stringResource(R.string.detail_league),
                 value = competition.leagueName
             )
+            competition.departmentCode?.let { departmentCode ->
+                DetailRow(
+                    label = stringResource(R.string.detail_department),
+                    value = GeographyCatalog.findDepartment(
+                        competition.countryCode,
+                        departmentCode
+                    )?.displayName ?: departmentCode
+                )
+            }
             DetailRow(
                 label = stringResource(R.string.detail_format),
                 value = competition.format.resolve(language)

@@ -9,7 +9,7 @@
     <string name="action_today">Today</string>
     <string name="action_close">Close</string>
     <string name="action_details">Details</string>
-    <string name="action_open_official_page">Open official WTT page</string>
+    <string name="action_open_official_page">Open web page</string>
     <string name="action_participate">Participate</string>
     <string name="action_participating">Participating</string>
     <string name="action_follow">Follow</string>
@@ -36,6 +36,7 @@
     <string name="no_catalog_competitions">No competitions match your current preferences.</string>
     <string name="other_in_month_header">Other dates • %1$s</string>
     <string name="detail_league">League</string>
+    <string name="detail_department">Department</string>
     <string name="detail_format">Format</string>
     <string name="detail_level">Level</string>
     <string name="detail_coefficient">FFTT coefficient</string>
@@ -58,6 +59,8 @@
     <string name="type_international">International</string>
     <string name="type_departmental">Departmental</string>
     <string name="type_corporate">Corporate</string>
+    <string name="type_club_national">National club tournaments</string>
+    <string name="type_ile_de_france">Île-de-France tournaments</string>
     <string name="type_regional">Regional</string>
     <string name="type_national">National</string>
     <string name="type_friendly">Friendly</string>

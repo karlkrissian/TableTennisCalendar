@@ -65,6 +65,14 @@ class FakeLeagueCompetitionRepository(
             result += buildNationalCompetitions(countryCode)
         }
 
+        if (CompetitionType.CLUB_NATIONAL in types) {
+            result += buildNationalClubTournaments(countryCode)
+        }
+
+        if (CompetitionType.ILE_DE_FRANCE in types) {
+            result += buildIleDeFranceTournaments(countryCode)
+        }
+
         if (CompetitionType.CORPORATE in types && departmentCode == "92") {
             result += buildCorporateCompetitions(countryCode)
         }
@@ -509,6 +517,194 @@ class FakeLeagueCompetitionRepository(
                 descriptionEn = "Departmental corporate competition for mixed teams."
             )
         )
+    }
+
+    private fun buildNationalClubTournaments(countryCode: String): List<Competition> {
+        // Static snapshot based on the FFTT tournament search page:
+        // https://monclub.fftt.com/tournaments/search
+        val next = referenceDate.yearMonth.plusMonths(1)
+        val next2 = referenceDate.yearMonth.plusMonths(2)
+        val next3 = referenceDate.yearMonth.plusMonths(3)
+
+        data class ClubTournament(
+            val id: String,
+            val titleFr: String,
+            val titleEn: String,
+            val club: String,
+            val departmentCode: String,
+            val location: String,
+            val date: CalendarDate,
+            val endDate: CalendarDate,
+            val url: String?
+        )
+
+        val tournaments = listOf(
+            ClubTournament(
+                id = "club_nat_levallois",
+                titleFr = "Tournoi National de Levallois",
+                titleEn = "Levallois National Tournament",
+                club = "Levallois Sporting Club",
+                departmentCode = "92",
+                location = "Palais des sports Marcel-Cerdan, Levallois-Perret",
+                date = dayIn(next, 6),
+                endDate = dayIn(next, 7),
+                url = "https://www.levallois-sporting-club.fr/"
+            ),
+            ClubTournament(
+                id = "club_nat_acbb",
+                titleFr = "Tournoi National de Boulogne-Billancourt",
+                titleEn = "Boulogne-Billancourt National Tournament",
+                club = "ACBB Tennis de Table",
+                departmentCode = "92",
+                location = "Gymnase Paul-Bert, Boulogne-Billancourt",
+                date = dayIn(next2, 17),
+                endDate = dayIn(next2, 18),
+                url = "https://www.acbb.fr/"
+            ),
+            ClubTournament(
+                id = "club_nat_saint_maur",
+                titleFr = "Tournoi National de Saint-Maur",
+                titleEn = "Saint-Maur National Tournament",
+                club = "VGA Saint-Maur Tennis de Table",
+                departmentCode = "94",
+                location = "Complexe sportif Brossolette, Saint-Maur-des-Fossés",
+                date = dayIn(next3, 10),
+                endDate = dayIn(next3, 11),
+                url = "https://www.vga.fr/"
+            )
+        )
+
+        return tournaments.map { tournament ->
+            Competition(
+                id = tournament.id,
+                sport = Sport.TABLE_TENNIS,
+                type = CompetitionType.CLUB_NATIONAL,
+                countryCode = countryCode,
+                departmentCode = tournament.departmentCode,
+                leagueName = tournament.club,
+                title = LocalizedText(tournament.titleFr, tournament.titleEn),
+                format = LocalizedText(
+                    "Individuel • tournoi sur 2 jours",
+                    "Individual • 2-day tournament"
+                ),
+                level = LocalizedText("National", "National"),
+                description = LocalizedText(
+                    "Tournoi national organisé par un club. Utilisez Participer pour l'ajouter à votre calendrier ou Suivre pour recevoir ses dates sans vous y inscrire.",
+                    "National tournament organized by a club. Use Participate to add it to your calendar or Follow to track its dates without joining."
+                ),
+                isIndividual = true,
+                officialUrl = tournament.url,
+                sessions = listOf(
+                    CompetitionSession(
+                        id = "${tournament.id}_main",
+                        label = LocalizedText("Tournoi", "Tournament"),
+                        date = tournament.date,
+                        endDate = tournament.endDate,
+                        startTime = "08:30",
+                        location = tournament.location
+                    )
+                )
+            )
+        }
+    }
+
+    private fun buildIleDeFranceTournaments(countryCode: String): List<Competition> {
+        val next = referenceDate.yearMonth.plusMonths(1)
+        val next2 = referenceDate.yearMonth.plusMonths(2)
+        val next3 = referenceDate.yearMonth.plusMonths(3)
+        val ffttTournamentSearchUrl = "https://monclub.fftt.com/tournaments/search"
+
+        data class RegionalTournament(
+            val id: String,
+            val titleFr: String,
+            val titleEn: String,
+            val club: String,
+            val departmentCode: String,
+            val location: String,
+            val date: CalendarDate,
+            val endDate: CalendarDate,
+            val url: String
+        )
+
+        val tournaments = listOf(
+            RegionalTournament(
+                id = "idf_tournament_sceaux",
+                titleFr = "Tournoi de Sceaux 2027",
+                titleEn = "Sceaux 2027 Tournament",
+                club = "Club de Sceaux Tennis de Table",
+                departmentCode = "92",
+                location = "Sceaux (Hauts-de-Seine)",
+                date = CalendarDate(2027, 2, 20),
+                endDate = CalendarDate(2027, 2, 21),
+                url = ffttTournamentSearchUrl
+            ),
+            RegionalTournament(
+                id = "idf_tournament_levallois",
+                titleFr = "Tournoi de Levallois",
+                titleEn = "Levallois Tournament",
+                club = "Levallois Sporting Club",
+                departmentCode = "92",
+                location = "Levallois-Perret (Hauts-de-Seine)",
+                date = dayIn(next, 6),
+                endDate = dayIn(next, 7),
+                url = "https://www.levallois-sporting-club.fr/"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_acbb",
+                titleFr = "Tournoi de Boulogne-Billancourt",
+                titleEn = "Boulogne-Billancourt Tournament",
+                club = "ACBB Tennis de Table",
+                departmentCode = "92",
+                location = "Boulogne-Billancourt (Hauts-de-Seine)",
+                date = dayIn(next2, 17),
+                endDate = dayIn(next2, 18),
+                url = "https://www.acbb.fr/"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_saint_maur",
+                titleFr = "Tournoi de Saint-Maur",
+                titleEn = "Saint-Maur Tournament",
+                club = "VGA Saint-Maur Tennis de Table",
+                departmentCode = "94",
+                location = "Saint-Maur-des-Fossés (Val-de-Marne)",
+                date = dayIn(next3, 10),
+                endDate = dayIn(next3, 11),
+                url = "https://www.vga.fr/"
+            )
+        )
+
+        return tournaments.map { tournament ->
+            Competition(
+                id = tournament.id,
+                sport = Sport.TABLE_TENNIS,
+                type = CompetitionType.ILE_DE_FRANCE,
+                countryCode = countryCode,
+                departmentCode = tournament.departmentCode,
+                leagueName = tournament.club,
+                title = LocalizedText(tournament.titleFr, tournament.titleEn),
+                format = LocalizedText(
+                    "Individuel • tournoi sur 2 jours",
+                    "Individual • 2-day tournament"
+                ),
+                level = LocalizedText("Île-de-France", "Île-de-France"),
+                description = LocalizedText(
+                    "Tournoi organisé par un club francilien. Utilisez Participer pour l’ajouter au calendrier ou Suivre pour recevoir ses dates.",
+                    "Tournament organized by an Île-de-France club. Use Participate to add it to the calendar or Follow to track its dates."
+                ),
+                isIndividual = true,
+                sessions = listOf(
+                    CompetitionSession(
+                        id = "${tournament.id}_main",
+                        label = LocalizedText("Tournoi", "Tournament"),
+                        date = tournament.date,
+                        endDate = tournament.endDate,
+                        startTime = "08:30",
+                        location = tournament.location
+                    )
+                ),
+                officialUrl = tournament.url
+            )
+        }
     }
 
     private fun buildFriendlyCompetitions(
