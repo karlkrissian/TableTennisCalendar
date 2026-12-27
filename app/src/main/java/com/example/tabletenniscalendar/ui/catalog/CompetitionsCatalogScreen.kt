@@ -54,6 +54,7 @@ import com.example.tabletenniscalendar.data.CalendarDate
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.EventLink
+import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
 import com.example.tabletenniscalendar.data.GeographyCatalog
 import com.example.tabletenniscalendar.data.UserSelection
@@ -81,6 +82,8 @@ fun CompetitionsCatalogScreen(
     onEventNoteChanged: (String, String) -> Unit,
     eventLinks: Map<String, List<EventLink>>,
     onEventLinksChanged: (String, List<EventLink>) -> Unit,
+    matchNotes: Map<String, List<MatchNote>>,
+    onMatchNotesChanged: (String, List<MatchNote>) -> Unit,
     onEditPreferences: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -282,6 +285,8 @@ fun CompetitionsCatalogScreen(
                 onEventNoteChanged = onEventNoteChanged,
                 eventLinks = eventLinks,
                 onEventLinksChanged = onEventLinksChanged,
+                matchNotes = matchNotes,
+                onMatchNotesChanged = onMatchNotesChanged,
                 onClose = { inspectedCompetitionId = null }
             )
         }
@@ -479,6 +484,8 @@ private fun CompetitionsCatalogFrenchPreview() {
             onEventNoteChanged = { _, _ -> },
             eventLinks = emptyMap(),
             onEventLinksChanged = { _, _ -> },
+            matchNotes = emptyMap(),
+            onMatchNotesChanged = { _, _ -> },
             onEditPreferences = {}
         )
     }

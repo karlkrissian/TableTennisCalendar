@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,11 +70,13 @@ import com.example.tabletenniscalendar.data.CalendarYearMonth
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.EventLink
+import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
 import com.example.tabletenniscalendar.data.UserSelection
 import com.example.tabletenniscalendar.ui.components.CompetitionDetailSheetContent
 import com.example.tabletenniscalendar.ui.components.CompetitionFormatBadge
 import com.example.tabletenniscalendar.ui.components.CompetitionTypeBadge
+import com.example.tabletenniscalendar.ui.components.FullscreenNoteField
 import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
 import com.example.tabletenniscalendar.ui.components.typeAccentColor
 import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
@@ -95,6 +96,8 @@ fun CompetitionCalendarScreen(
     onEventNoteChanged: (String, String) -> Unit,
     eventLinks: Map<String, List<EventLink>>,
     onEventLinksChanged: (String, List<EventLink>) -> Unit,
+    matchNotes: Map<String, List<MatchNote>>,
+    onMatchNotesChanged: (String, List<MatchNote>) -> Unit,
     onBrowseCompetitions: () -> Unit,
     modifier: Modifier = Modifier,
     today: CalendarDate = remember { CalendarDate.today() }
@@ -268,6 +271,10 @@ fun CompetitionCalendarScreen(
                             onNoteChanged = { note ->
                                 onEventNoteChanged(entry.session.id, note)
                             },
+                            matches = matchNotes[entry.session.id].orEmpty(),
+                            onMatchesChanged = { matches ->
+                                onMatchNotesChanged(entry.session.id, matches)
+                            },
                             onClick = {
                                 expandedEventId = if (expandedEventId == entry.session.id) {
                                     null
@@ -305,6 +312,10 @@ fun CompetitionCalendarScreen(
                             note = eventNotes[entry.session.id].orEmpty(),
                             onNoteChanged = { note ->
                                 onEventNoteChanged(entry.session.id, note)
+                            },
+                            matches = matchNotes[entry.session.id].orEmpty(),
+                            onMatchesChanged = { matches ->
+                                onMatchNotesChanged(entry.session.id, matches)
                             },
                             onClick = {
                                 selectedDate = entry.session.date
@@ -349,6 +360,8 @@ fun CompetitionCalendarScreen(
                 onEventNoteChanged = onEventNoteChanged,
                 eventLinks = eventLinks,
                 onEventLinksChanged = onEventLinksChanged,
+                matchNotes = matchNotes,
+                onMatchNotesChanged = onMatchNotesChanged,
                 onClose = { inspectedCompetitionId = null }
             )
         }
@@ -738,6 +751,8 @@ private fun CalendarEntryCard(
     isFollowed: Boolean,
     note: String,
     onNoteChanged: (String) -> Unit,
+    matches: List<MatchNote>,
+    onMatchesChanged: (List<MatchNote>) -> Unit,
     onClick: () -> Unit,
     onDetailsClick: () -> Unit
 ) {
@@ -851,13 +866,12 @@ private fun CalendarEntryCard(
             }
 
             if (isExpanded) {
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = onNoteChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(text = stringResource(R.string.event_note_label)) },
-                    placeholder = { Text(text = stringResource(R.string.event_note_hint)) },
-                    minLines = 3
+                FullscreenNoteField(
+                    note = note,
+                    onNoteChanged = onNoteChanged,
+                    matches = matches,
+                    onMatchesChanged = onMatchesChanged,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(
                     onClick = onDetailsClick,
@@ -894,6 +908,8 @@ private fun CompetitionCalendarFrenchPreview() {
             onEventNoteChanged = { _, _ -> },
             eventLinks = emptyMap(),
             onEventLinksChanged = { _, _ -> },
+            matchNotes = emptyMap(),
+            onMatchNotesChanged = { _, _ -> },
             onBrowseCompetitions = {},
             today = sampleToday
         )

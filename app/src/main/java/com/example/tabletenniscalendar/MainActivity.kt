@@ -35,6 +35,8 @@ import com.example.tabletenniscalendar.data.EventLinksPreferences
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
 import com.example.tabletenniscalendar.data.PlayerGender
 import com.example.tabletenniscalendar.data.LanguagePreferences
+import com.example.tabletenniscalendar.data.MatchNote
+import com.example.tabletenniscalendar.data.MatchNotesPreferences
 import com.example.tabletenniscalendar.data.UserSelectionPreferences
 import com.example.tabletenniscalendar.data.withLanguage
 import com.example.tabletenniscalendar.ui.calendar.CompetitionCalendarScreen
@@ -72,6 +74,9 @@ class MainActivity : ComponentActivity() {
             var eventLinks by remember {
                 mutableStateOf(EventLinksPreferences.load(baseContext))
             }
+            var matchNotes by remember {
+                mutableStateOf(MatchNotesPreferences.load(baseContext))
+            }
             var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
 
             val localizedContext = remember(baseContext, selectedLanguage) {
@@ -105,6 +110,14 @@ class MainActivity : ComponentActivity() {
                 }
                 eventLinks = updatedLinks
                 EventLinksPreferences.save(baseContext, updatedLinks)
+            }
+
+            fun updateMatchNotes(eventId: String, matches: List<MatchNote>) {
+                val updatedMatches = matchNotes.toMutableMap().apply {
+                    if (matches.isEmpty()) remove(eventId) else put(eventId, matches)
+                }
+                matchNotes = updatedMatches
+                MatchNotesPreferences.save(baseContext, updatedMatches)
             }
 
             val availableCompetitions = remember(
@@ -230,6 +243,8 @@ class MainActivity : ComponentActivity() {
                                     onEventNoteChanged = ::updateCompetitionNote,
                                     eventLinks = eventLinks,
                                     onEventLinksChanged = ::updateEventLinks,
+                                    matchNotes = matchNotes,
+                                    onMatchNotesChanged = ::updateMatchNotes,
                                     onBrowseCompetitions = { activeTab = AppTab.COMPETITIONS },
                                     modifier = contentModifier
                                 )
@@ -247,6 +262,8 @@ class MainActivity : ComponentActivity() {
                                     onEventNoteChanged = ::updateCompetitionNote,
                                     eventLinks = eventLinks,
                                     onEventLinksChanged = ::updateEventLinks,
+                                    matchNotes = matchNotes,
+                                    onMatchNotesChanged = ::updateMatchNotes,
                                     onEditPreferences = { activeTab = AppTab.PREFERENCES },
                                     modifier = contentModifier
                                 )
