@@ -28,6 +28,27 @@ enum class RacketGrip(@param:StringRes val labelRes: Int) {
     PENHOLD(R.string.match_grip_penhold)
 }
 
+enum class RubberType(@param:StringRes val labelRes: Int) {
+    BACKSIDE(R.string.match_rubber_backside),
+    SHORT_PIPS(R.string.match_rubber_short_pips),
+    LONG_PIPS(R.string.match_rubber_long_pips),
+    ANTI_TOPSPIN(R.string.match_rubber_anti_topspin)
+}
+
+enum class BacksideVariant(@param:StringRes val labelRes: Int) {
+    CLASSIC(R.string.match_backside_classic),
+    TENSOR(R.string.match_backside_tensor),
+    HYBRID(R.string.match_backside_hybrid)
+}
+
+data class RubberSpecification(
+    val type: RubberType? = null,
+    val backsideVariant: BacksideVariant? = null,
+    val spongeThicknessMm: String = "",
+    val brand: String = "",
+    val model: String = ""
+)
+
 data class GameScore(
     val player: String = "",
     val opponent: String = ""
@@ -41,6 +62,8 @@ data class MatchNote(
     val scores: List<GameScore> = List(format.gamesCount) { GameScore() },
     val racketType: String = "",
     val rubberType: String = "",
+    val forehandRubber: RubberSpecification = RubberSpecification(),
+    val backhandRubber: RubberSpecification = RubberSpecification(),
     val handedness: OpponentHandedness? = null,
     val grip: RacketGrip? = null
 )

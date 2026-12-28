@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.tabletenniscalendar.R
 import com.example.tabletenniscalendar.data.AppLanguage
+import com.example.tabletenniscalendar.data.BacksideVariant
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionSession
 import com.example.tabletenniscalendar.data.CompetitionType
@@ -59,6 +60,8 @@ import com.example.tabletenniscalendar.data.MatchFormat
 import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.OpponentHandedness
 import com.example.tabletenniscalendar.data.RacketGrip
+import com.example.tabletenniscalendar.data.RubberSpecification
+import com.example.tabletenniscalendar.data.RubberType
 
 @Composable
 fun LanguageMenuButton(
@@ -585,9 +588,34 @@ private fun matchSummaryText(matches: List<MatchNote>): String {
                 append(stringResource(R.string.match_summary_score, scores.joinToString(", ")))
             }
 
+            @Composable
+            fun rubberSummary(label: String, rubber: RubberSpecification): String? {
+                val details = buildList {
+                    rubber.type?.let { add(stringResource(it.labelRes)) }
+                    if (rubber.type == RubberType.BACKSIDE) {
+                        rubber.backsideVariant?.let { add(stringResource(it.labelRes)) }
+                    }
+                    rubber.spongeThicknessMm.trim().takeIf { it.isNotBlank() }?.let {
+                        add("$it mm")
+                    }
+                    rubber.brand.trim().takeIf { it.isNotBlank() }?.let(::add)
+                    rubber.model.trim().takeIf { it.isNotBlank() }?.let(::add)
+                }
+                return details.takeIf { it.isNotEmpty() }
+                    ?.let { "$label: ${it.joinToString(", ")}" }
+            }
+
             val characteristics = buildList {
                 match.racketType.trim().takeIf { it.isNotBlank() }?.let(::add)
                 match.rubberType.trim().takeIf { it.isNotBlank() }?.let(::add)
+                rubberSummary(
+                    stringResource(R.string.match_forehand),
+                    match.forehandRubber
+                )?.let(::add)
+                rubberSummary(
+                    stringResource(R.string.match_backhand),
+                    match.backhandRubber
+                )?.let(::add)
                 match.handedness?.let { add(stringResource(it.labelRes)) }
                 match.grip?.let { add(stringResource(it.labelRes)) }
             }
@@ -793,12 +821,15 @@ private fun MatchNoteEditor(
                 label = { Text(text = stringResource(R.string.match_racket_type)) },
                 singleLine = true
             )
-            OutlinedTextField(
-                value = match.rubberType,
-                onValueChange = { onChanged(match.copy(rubberType = it)) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(text = stringResource(R.string.match_rubber_type)) },
-                singleLine = true
+            RubberSpecificationEditor(
+                label = stringResource(R.string.match_forehand),
+                specification = match.forehandRubber,
+                onChanged = { onChanged(match.copy(forehandRubber = it)) }
+            )
+            RubberSpecificationEditor(
+                label = stringResource(R.string.match_backhand),
+                specification = match.backhandRubber,
+                onChanged = { onChanged(match.copy(backhandRubber = it)) }
             )
             Box {
                 OutlinedButton(
@@ -851,6 +882,151 @@ private fun MatchNoteEditor(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RubberSpecificationEditor(
+    label: String,
+    specification: RubberSpecification,
+    onChanged: (RubberSpecification) -> Unit
+) {
+    var typeExpanded by remember { mutableStateOf(false) }
+    var variantExpanded by remember { mutableStateOf(false) }
+    var thicknessExpanded by remember { mutableStateOf(false) }
+    val thicknessOptions = listOf("", "0.5", "0.7", "1.0", "1.5", "1.8", "2.0", "2.1", "2.2")
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Box {
+            OutlinedButton(
+                onClick = { typeExpanded = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.match_rubber_type) + ": " +
+                        (specification.type?.let { stringResource(it.labelRes) }
+                            ?: stringResource(R.string.match_not_specified))
+                )
+            }
+            DropdownMenu(
+                expanded = typeExpanded,
+                onDismissRequest = { typeExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.match_not_specified)) },
+                    onClick = {
+                        typeExpanded = false
+                        onChanged(specification.copy(type = null, backsideVariant = null))
+                    }
+                )
+                RubberType.entries.forEach { type ->
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(type.labelRes)) },
+                        onClick = {
+                            typeExpanded = false
+                            onChanged(
+                                specification.copy(
+                                    type = type,
+                                    backsideVariant = if (type == RubberType.BACKSIDE) {
+                                        specification.backsideVariant
+                                    } else {
+                                        null
+                                    }
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        if (specification.type == RubberType.BACKSIDE) {
+            Box {
+                OutlinedButton(
+                    onClick = { variantExpanded = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.match_backside_variant) + ": " +
+                            (specification.backsideVariant?.let {
+                                stringResource(it.labelRes)
+                            } ?: stringResource(R.string.match_not_specified))
+                    )
+                }
+                DropdownMenu(
+                    expanded = variantExpanded,
+                    onDismissRequest = { variantExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.match_not_specified)) },
+                        onClick = {
+                            variantExpanded = false
+                            onChanged(specification.copy(backsideVariant = null))
+                        }
+                    )
+                    BacksideVariant.entries.forEach { variant ->
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(variant.labelRes)) },
+                            onClick = {
+                                variantExpanded = false
+                                onChanged(specification.copy(backsideVariant = variant))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        Box {
+            OutlinedButton(
+                onClick = { thicknessExpanded = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.match_sponge_thickness) + ": " +
+                        (specification.spongeThicknessMm.ifBlank {
+                            stringResource(R.string.match_not_specified)
+                        })
+                )
+            }
+            DropdownMenu(
+                expanded = thicknessExpanded,
+                onDismissRequest = { thicknessExpanded = false }
+            ) {
+                thicknessOptions.forEach { thickness ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = thickness.ifBlank {
+                                    stringResource(R.string.match_not_specified)
+                                }
+                            )
+                        },
+                        onClick = {
+                            thicknessExpanded = false
+                            onChanged(specification.copy(spongeThicknessMm = thickness))
+                        }
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = specification.brand,
+            onValueChange = { onChanged(specification.copy(brand = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(text = stringResource(R.string.match_rubber_brand)) },
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = specification.model,
+            onValueChange = { onChanged(specification.copy(model = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(text = stringResource(R.string.match_rubber_model)) },
+            singleLine = true
+        )
     }
 }
 

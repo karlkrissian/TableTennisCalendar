@@ -51,6 +51,8 @@ object MatchNotesPreferences {
             .put("gamesCount", format.gamesCount)
             .put("racketType", racketType)
             .put("rubberType", rubberType)
+            .put("forehandRubber", forehandRubber.toJson())
+            .put("backhandRubber", backhandRubber.toJson())
             .put("handedness", handedness?.name)
             .put("grip", grip?.name)
             .put(
@@ -80,6 +82,10 @@ object MatchNotesPreferences {
             scores = scores,
             racketType = optString("racketType"),
             rubberType = optString("rubberType"),
+            forehandRubber = optJSONObject("forehandRubber")?.toRubberSpecification()
+                ?: legacyRubberSpecification(),
+            backhandRubber = optJSONObject("backhandRubber")?.toRubberSpecification()
+                ?: legacyRubberSpecification(),
             handedness = optString("handedness")
                 .takeIf { it.isNotBlank() }
                 ?.let { runCatching { OpponentHandedness.valueOf(it) }.getOrNull() },
@@ -87,5 +93,35 @@ object MatchNotesPreferences {
                 .takeIf { it.isNotBlank() }
                 ?.let { runCatching { RacketGrip.valueOf(it) }.getOrNull() }
         )
+    }
+
+    private fun RubberSpecification.toJson(): JSONObject =
+        JSONObject()
+            .put("type", type?.name)
+            .put("backsideVariant", backsideVariant?.name)
+            .put("spongeThicknessMm", spongeThicknessMm)
+            .put("brand", brand)
+            .put("model", model)
+
+    private fun JSONObject.toRubberSpecification(): RubberSpecification =
+        RubberSpecification(
+            type = optString("type")
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { RubberType.valueOf(it) }.getOrNull() },
+            backsideVariant = optString("backsideVariant")
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { BacksideVariant.valueOf(it) }.getOrNull() },
+            spongeThicknessMm = optString("spongeThicknessMm"),
+            brand = optString("brand"),
+            model = optString("model")
+        )
+
+    private fun JSONObject.legacyRubberSpecification(): RubberSpecification {
+        val legacyValue = optString("rubberType").trim()
+        return if (legacyValue.isBlank()) {
+            RubberSpecification()
+        } else {
+            RubberSpecification(model = legacyValue)
+        }
     }
 }
