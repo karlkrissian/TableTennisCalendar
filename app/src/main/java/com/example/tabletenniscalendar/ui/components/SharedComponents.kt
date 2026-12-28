@@ -733,31 +733,51 @@ private fun MatchNoteEditor(
                 }
             }
             match.scores.forEachIndexed { gameIndex, score ->
+                val playerScore = score.player.toIntOrNull()
+                val opponentScore = score.opponent.toIntOrNull()
+                Text(
+                    text = stringResource(R.string.match_game, gameIndex + 1),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    ScoreDropdown(
+                        label = stringResource(R.string.match_player_score),
                         value = score.player,
-                        onValueChange = {
+                        options = possibleTableTennisScores(opponentScore),
+                        onValueSelected = { selected ->
+                            val allowedOpponentScores = possibleTableTennisScores(selected)
+                            val adjustedOpponent = score.opponent.toIntOrNull()
+                                ?.takeIf { it in allowedOpponentScores }
+                                ?.toString()
+                                ?: allowedOpponentScores.singleOrNull()?.toString().orEmpty()
                             val updatedScores = match.scores.toMutableList()
-                            updatedScores[gameIndex] = score.copy(player = it)
+                            updatedScores[gameIndex] = score.copy(
+                                player = selected.toString(),
+                                opponent = adjustedOpponent
+                            )
                             onChanged(match.copy(scores = updatedScores))
                         },
-                        modifier = Modifier.weight(1f),
-                        label = {
-                            Text(text = stringResource(R.string.match_game, gameIndex + 1))
-                        },
-                        placeholder = { Text(text = stringResource(R.string.match_player_score)) },
-                        singleLine = true
+                        modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    ScoreDropdown(
+                        label = stringResource(R.string.match_opponent_score),
                         value = score.opponent,
-                        onValueChange = {
+                        options = possibleTableTennisScores(playerScore),
+                        onValueSelected = { selected ->
+                            val allowedPlayerScores = possibleTableTennisScores(selected)
+                            val adjustedPlayer = score.player.toIntOrNull()
+                                ?.takeIf { it in allowedPlayerScores }
+                                ?.toString()
+                                ?: allowedPlayerScores.singleOrNull()?.toString().orEmpty()
                             val updatedScores = match.scores.toMutableList()
-                            updatedScores[gameIndex] = score.copy(opponent = it)
+                            updatedScores[gameIndex] = score.copy(
+                                player = adjustedPlayer,
+                                opponent = selected.toString()
+                            )
                             onChanged(match.copy(scores = updatedScores))
                         },
-                        modifier = Modifier.weight(1f),
-                        label = { Text(text = stringResource(R.string.match_opponent_score)) },
-                        singleLine = true
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -833,6 +853,63 @@ private fun MatchNoteEditor(
         }
     }
 }
+
+@Composable
+private fun ScoreDropdown(
+    label: String,
+    value: String,
+    options: List<Int>,
+    onValueSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    text = value.ifBlank { "—" },
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { score ->
+                DropdownMenuItem(
+                    text = { Text(text = score.toString()) },
+                    onClick = {
+                        expanded = false
+                        onValueSelected(score)
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun possibleTableTennisScores(selectedScore: Int?): List<Int> =
+    when {
+        selectedScore == null -> (0..30).toList()
+        selectedScore <= 9 -> listOf(11)
+        selectedScore == 10 -> listOf(12)
+        selectedScore == 11 -> (0..9).toList() + 13
+        else -> listOf(selectedScore - 2, selectedScore + 2)
+            .filter { it in 0..30 }
+            .distinct()
+    }
 
 @Composable
 private fun EventLinksEditor(
