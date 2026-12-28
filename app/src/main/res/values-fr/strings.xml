@@ -88,6 +88,10 @@
     <string name="match_game">Manche %1$d</string>
     <string name="match_player_score">Votre score</string>
     <string name="match_opponent_score">Score adverse</string>
+    <string name="match_clear_score">Effacer le score</string>
+    <string name="match_result_win">Match gagné</string>
+    <string name="match_result_loss">Match perdu</string>
+    <string name="match_result_in_progress">Match en cours</string>
     <string name="match_equipment_section">Caractéristiques de jeu de l’adversaire (facultatif)</string>
     <string name="match_racket_type">Type de raquette</string>
     <string name="match_rubber_type">Type de revêtement</string>

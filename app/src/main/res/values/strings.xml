@@ -88,6 +88,10 @@
     <string name="match_game">Game %1$d</string>
     <string name="match_player_score">Your score</string>
     <string name="match_opponent_score">Opponent score</string>
+    <string name="match_clear_score">Clear score</string>
+    <string name="match_result_win">Match won</string>
+    <string name="match_result_loss">Match lost</string>
+    <string name="match_result_in_progress">Match in progress</string>
     <string name="match_equipment_section">Opponent game characteristics (optional)</string>
     <string name="match_racket_type">Racket type</string>
     <string name="match_rubber_type">Rubber type</string>

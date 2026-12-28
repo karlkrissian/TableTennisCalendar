@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -763,49 +765,132 @@ private fun MatchNoteEditor(
             match.scores.forEachIndexed { gameIndex, score ->
                 val playerScore = score.player.toIntOrNull()
                 val opponentScore = score.opponent.toIntOrNull()
-                Text(
-                    text = stringResource(R.string.match_game, gameIndex + 1),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScoreDropdown(
-                        label = stringResource(R.string.match_player_score),
-                        value = score.player,
-                        options = possibleTableTennisScores(opponentScore),
-                        onValueSelected = { selected ->
-                            val allowedOpponentScores = possibleTableTennisScores(selected)
-                            val adjustedOpponent = score.opponent.toIntOrNull()
-                                ?.takeIf { it in allowedOpponentScores }
-                                ?.toString()
-                                ?: allowedOpponentScores.singleOrNull()?.toString().orEmpty()
-                            val updatedScores = match.scores.toMutableList()
-                            updatedScores[gameIndex] = score.copy(
-                                player = selected.toString(),
-                                opponent = adjustedOpponent
-                            )
-                            onChanged(match.copy(scores = updatedScores))
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ScoreDropdown(
-                        label = stringResource(R.string.match_opponent_score),
-                        value = score.opponent,
-                        options = possibleTableTennisScores(playerScore),
-                        onValueSelected = { selected ->
-                            val allowedPlayerScores = possibleTableTennisScores(selected)
-                            val adjustedPlayer = score.player.toIntOrNull()
-                                ?.takeIf { it in allowedPlayerScores }
-                                ?.toString()
-                                ?: allowedPlayerScores.singleOrNull()?.toString().orEmpty()
-                            val updatedScores = match.scores.toMutableList()
-                            updatedScores[gameIndex] = score.copy(
-                                player = adjustedPlayer,
-                                opponent = selected.toString()
-                            )
-                            onChanged(match.copy(scores = updatedScores))
-                        },
-                        modifier = Modifier.weight(1f)
+                val gameColor = when {
+                    playerScore == null || opponentScore == null -> MaterialTheme.colorScheme.surface
+                    playerScore > opponentScore -> Color(0xFFE8F5E9)
+                    else -> Color(0xFFFFEBEE)
+                }
+                val gameContentColor = when {
+                    playerScore == null || opponentScore == null ->
+                        MaterialTheme.colorScheme.onSurface
+                    playerScore > opponentScore -> Color(0xFF1B5E20)
+                    else -> Color(0xFFB71C1C)
+                }
+                val gameIndicator = when {
+                    playerScore == null || opponentScore == null -> ""
+                    playerScore > opponentScore -> "✓ "
+                    else -> "✕ "
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    color = gameColor,
+                    contentColor = gameContentColor
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = gameIndicator + stringResource(R.string.match_game, gameIndex + 1),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        ScoreDropdown(
+                            label = stringResource(R.string.match_player_score),
+                            value = score.player,
+                            options = possibleTableTennisScores(opponentScore),
+                            onValueSelected = { selected ->
+                                val updatedScores = match.scores.toMutableList()
+                                updatedScores[gameIndex] = score.copy(
+                                    player = selected?.toString().orEmpty(),
+                                    opponent = if (selected == null) {
+                                        score.opponent
+                                    } else {
+                                        val allowedOpponentScores =
+                                            possibleTableTennisScores(selected)
+                                        score.opponent.toIntOrNull()
+                                            ?.takeIf { it in allowedOpponentScores }
+                                            ?.toString()
+                                            ?: allowedOpponentScores.singleOrNull()
+                                                ?.toString().orEmpty()
+                                    }
+                                )
+                                onChanged(match.copy(scores = updatedScores))
+                            },
+                            contentColor = gameContentColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ScoreDropdown(
+                            label = stringResource(R.string.match_opponent_score),
+                            value = score.opponent,
+                            options = possibleTableTennisScores(playerScore),
+                            onValueSelected = { selected ->
+                                val updatedScores = match.scores.toMutableList()
+                                updatedScores[gameIndex] = score.copy(
+                                    player = if (selected == null) {
+                                        score.player
+                                    } else {
+                                        val allowedPlayerScores =
+                                            possibleTableTennisScores(selected)
+                                        score.player.toIntOrNull()
+                                            ?.takeIf { it in allowedPlayerScores }
+                                            ?.toString()
+                                            ?: allowedPlayerScores.singleOrNull()
+                                                ?.toString().orEmpty()
+                                    },
+                                    opponent = selected?.toString().orEmpty()
+                                )
+                                onChanged(match.copy(scores = updatedScores))
+                            },
+                            contentColor = gameContentColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            val playerGamesWon = match.scores.count {
+                val playerScore = it.player.toIntOrNull()
+                val opponentScore = it.opponent.toIntOrNull()
+                playerScore != null && opponentScore != null && playerScore > opponentScore
+            }
+            val opponentGamesWon = match.scores.count {
+                val playerScore = it.player.toIntOrNull()
+                val opponentScore = it.opponent.toIntOrNull()
+                playerScore != null && opponentScore != null && opponentScore > playerScore
+            }
+            val gamesToWin = match.format.gamesCount / 2 + 1
+            if (playerGamesWon > 0 || opponentGamesWon > 0) {
+                val resultText = when {
+                    playerGamesWon >= gamesToWin ->
+                        stringResource(R.string.match_result_win)
+                    opponentGamesWon >= gamesToWin ->
+                        stringResource(R.string.match_result_loss)
+                    else ->
+                        stringResource(R.string.match_result_in_progress)
+                }
+                val resultColor = when {
+                    playerGamesWon >= gamesToWin -> Color(0xFFE8F5E9)
+                    opponentGamesWon >= gamesToWin -> Color(0xFFFFEBEE)
+                    else -> MaterialTheme.colorScheme.secondaryContainer
+                }
+                val resultContentColor = when {
+                    playerGamesWon >= gamesToWin -> Color(0xFF1B5E20)
+                    opponentGamesWon >= gamesToWin -> Color(0xFFB71C1C)
+                    else -> MaterialTheme.colorScheme.onSecondaryContainer
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(8.dp),
+                    color = resultColor,
+                    contentColor = resultContentColor
+                ) {
+                    Text(
+                        text = resultText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -1035,34 +1120,44 @@ private fun ScoreDropdown(
     label: String,
     value: String,
     options: List<Int>,
-    onValueSelected: (Int) -> Unit,
+    onValueSelected: (Int?) -> Unit,
+    contentColor: Color,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.semantics {
+            contentDescription = label
+        }
+    ) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = contentColor
+            )
         ) {
-            Column(
-                horizontalAlignment = Alignment.Start,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Text(
-                    text = value.ifBlank { "—" },
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            Text(
+                text = value.ifBlank { "—" },
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.match_clear_score)) },
+                onClick = {
+                    expanded = false
+                    onValueSelected(null)
+                }
+            )
             options.forEach { score ->
                 DropdownMenuItem(
                     text = { Text(text = score.toString()) },
