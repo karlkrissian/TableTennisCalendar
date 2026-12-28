@@ -2,6 +2,7 @@
     <string name="app_name">TableTennisCalendar</string>
     <string name="nav_calendar">Calendar</string>
     <string name="nav_competitions">Competitions</string>
+    <string name="nav_match_summary">Matches</string>
     <string name="nav_setup">Preferences</string>
     <string name="competitions_title">Competitions</string>
     <string name="calendar_title">Calendar</string>
@@ -97,6 +98,13 @@
     <string name="match_take_photo">Take a photo</string>
     <string name="match_photo_unavailable">Photo unavailable</string>
     <string name="match_photo_import_failed">Some photos could not be added.</string>
+    <string name="match_season_summary">Season match summary</string>
+    <string name="match_season_matches">%1$d recorded matches, %2$d with scores</string>
+    <string name="match_season_wins">Wins</string>
+    <string name="match_season_losses">Losses</string>
+    <string name="match_season_in_progress">In progress</string>
+    <string name="match_season_games_won">Games won</string>
+    <string name="match_season_games_lost">Games lost</string>
     <string name="match_equipment_section">Opponent game characteristics (optional)</string>
     <string name="match_racket_type">Racket type</string>
     <string name="match_rubber_type">Rubber type</string>
@@ -123,6 +131,9 @@
     <string name="match_remove">Remove match</string>
     <string name="match_no_matches">No matches recorded yet.</string>
     <string name="match_summary_header">Match summary</string>
+    <string name="match_summary_title">Match summary</string>
+    <string name="match_summary_empty">No matches recorded yet.</string>
+    <string name="match_summary_date_unknown">Date not specified</string>
     <string name="match_summary_match">Match %1$d: %2$s</string>
     <string name="match_summary_unknown_opponent">Opponent not specified</string>
     <string name="match_summary_ranking">ranking %1$s</string>

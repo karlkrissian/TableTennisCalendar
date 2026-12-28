@@ -50,6 +50,7 @@ import com.example.tabletenniscalendar.data.withLanguage
 import com.example.tabletenniscalendar.ui.calendar.CompetitionCalendarScreen
 import com.example.tabletenniscalendar.ui.catalog.CompetitionsCatalogScreen
 import com.example.tabletenniscalendar.ui.setup.PreferencesScreen
+import com.example.tabletenniscalendar.ui.summary.MatchSummaryScreen
 import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 
 private enum class AppTab(
@@ -58,6 +59,7 @@ private enum class AppTab(
 ) {
     CALENDAR(R.string.nav_calendar, R.drawable.ic_calendar_month),
     COMPETITIONS(R.string.nav_competitions, R.drawable.ic_list_alt),
+    MATCH_SUMMARY(R.string.nav_match_summary, R.drawable.ic_table_tennis),
     PREFERENCES(R.string.nav_setup, R.drawable.ic_tune)
 }
 
@@ -241,6 +243,10 @@ class MainActivity : ComponentActivity() {
                         it.id in userSelection.followedCompetitionIds
                 } + customEvents.map(CustomCalendarEvent::asCompetition)
             }
+            val summaryCompetitions = remember(availableCompetitions, customEvents) {
+                (availableCompetitions + customEvents.map(CustomCalendarEvent::asCompetition))
+                    .distinctBy { it.id }
+            }
 
             val onToggleParticipation: (String) -> Unit = { competitionId ->
                 val updatedIds = if (competitionId in userSelection.selectedCompetitionIds) {
@@ -360,6 +366,15 @@ class MainActivity : ComponentActivity() {
                                     matchNotes = matchNotes,
                                     onMatchNotesChanged = ::updateMatchNotes,
                                     onEditPreferences = { activeTab = AppTab.PREFERENCES },
+                                    modifier = contentModifier
+                                )
+                            }
+
+                            AppTab.MATCH_SUMMARY -> {
+                                MatchSummaryScreen(
+                                    matchesByEvent = matchNotes,
+                                    competitions = summaryCompetitions,
+                                    selectedLanguage = selectedLanguage,
                                     modifier = contentModifier
                                 )
                             }

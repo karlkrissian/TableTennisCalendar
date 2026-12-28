@@ -2,6 +2,7 @@
     <string name="app_name">TableTennisCalendar</string>
     <string name="nav_calendar">Calendrier</string>
     <string name="nav_competitions">Compétitions</string>
+    <string name="nav_match_summary">Matchs</string>
     <string name="nav_setup">Préférences</string>
     <string name="competitions_title">Compétitions</string>
     <string name="calendar_title">Calendrier</string>
@@ -97,6 +98,13 @@
     <string name="match_take_photo">Prendre une photo</string>
     <string name="match_photo_unavailable">Photo indisponible</string>
     <string name="match_photo_import_failed">Certaines photos n’ont pas pu être ajoutées.</string>
+    <string name="match_season_summary">Résumé de la saison</string>
+    <string name="match_season_matches">%1$d matchs enregistrés, dont %2$d avec scores</string>
+    <string name="match_season_wins">Victoires</string>
+    <string name="match_season_losses">Défaites</string>
+    <string name="match_season_in_progress">En cours</string>
+    <string name="match_season_games_won">Manches gagnées</string>
+    <string name="match_season_games_lost">Manches perdues</string>
     <string name="match_equipment_section">Caractéristiques de jeu de l’adversaire (facultatif)</string>
     <string name="match_racket_type">Type de raquette</string>
     <string name="match_rubber_type">Type de revêtement</string>
@@ -123,6 +131,9 @@
     <string name="match_remove">Supprimer le match</string>
     <string name="match_no_matches">Aucun match noté pour le moment.</string>
     <string name="match_summary_header">Résumé des matchs</string>
+    <string name="match_summary_title">Résumé des matchs</string>
+    <string name="match_summary_empty">Aucun match enregistré pour le moment.</string>
+    <string name="match_summary_date_unknown">Date non renseignée</string>
     <string name="match_summary_match">Match %1$d : %2$s</string>
     <string name="match_summary_unknown_opponent">Adversaire non renseigné</string>
     <string name="match_summary_ranking">classement %1$s</string>

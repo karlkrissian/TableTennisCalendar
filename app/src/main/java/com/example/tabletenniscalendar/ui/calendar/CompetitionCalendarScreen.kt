@@ -135,6 +135,7 @@ fun CompetitionCalendarScreen(
     var isAddEventDialogOpen by remember { mutableStateOf(false) }
     var customEventBeingEdited by remember { mutableStateOf<CustomCalendarEvent?>(null) }
     val customEventsById = remember(customEvents) { customEvents.associateBy { it.id } }
+    val seasonMatches = remember(matchNotes) { matchNotes.values.flatten() }
 
     val allEntries = remember(selectedCompetitions) {
         selectedCompetitions.flatMap { comp ->
@@ -227,6 +228,12 @@ fun CompetitionCalendarScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (seasonMatches.isNotEmpty()) {
+                item(key = "season_match_summary") {
+                    SeasonMatchSummaryCard(matches = seasonMatches)
+                }
+            }
+
             if (presentTypes.size > 1) {
                 item(key = "filter_row") {
                     Row(
@@ -1446,6 +1453,100 @@ private fun CompetitionCalendarFrenchPreview() {
             onDeleteCustomEvent = {},
             onBrowseCompetitions = {},
             today = sampleToday
+        )
+    }
+}
+
+@Composable
+private fun SeasonMatchSummaryCard(matches: List<MatchNote>) {
+    fun completedGames(match: MatchNote): List<Pair<Int, Int>> =
+        match.scores.mapNotNull { score ->
+            val player = score.player.toIntOrNull()
+            val opponent = score.opponent.toIntOrNull()
+            if (player == null || opponent == null) null else player to opponent
+        }
+
+    val matchesWithScores = matches.map { match -> match to completedGames(match) }
+        .filter { (_, games) -> games.isNotEmpty() }
+    val gamesWon = matchesWithScores.sumOf { (_, games) ->
+        games.count { (player, opponent) -> player > opponent }
+    }
+    val gamesLost = matchesWithScores.sumOf { (_, games) ->
+        games.count { (player, opponent) -> player < opponent }
+    }
+    val gamesToWin = { match: MatchNote -> match.format.gamesCount / 2 + 1 }
+    val matchWins = matchesWithScores.count { (match, games) ->
+        games.count { (player, opponent) -> player > opponent } >= gamesToWin(match)
+    }
+    val matchLosses = matchesWithScores.count { (match, games) ->
+        games.count { (player, opponent) -> player < opponent } >= gamesToWin(match)
+    }
+    val matchesInProgress = matchesWithScores.size - matchWins - matchLosses
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.match_season_summary),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = stringResource(
+                    R.string.match_season_matches,
+                    matches.size,
+                    matchesWithScores.size
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                SeasonSummaryStat(
+                    value = matchWins,
+                    label = stringResource(R.string.match_season_wins)
+                )
+                SeasonSummaryStat(
+                    value = matchLosses,
+                    label = stringResource(R.string.match_season_losses)
+                )
+                SeasonSummaryStat(
+                    value = matchesInProgress,
+                    label = stringResource(R.string.match_season_in_progress)
+                )
+                SeasonSummaryStat(
+                    value = gamesWon,
+                    label = stringResource(R.string.match_season_games_won)
+                )
+                SeasonSummaryStat(
+                    value = gamesLost,
+                    label = stringResource(R.string.match_season_games_lost)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonSummaryStat(value: Int, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center
         )
     }
 }
