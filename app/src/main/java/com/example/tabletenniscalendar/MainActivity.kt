@@ -1,5 +1,7 @@
 package com.example.tabletenniscalendar
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +20,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import com.example.tabletenniscalendar.data.AgeCategory
 import com.example.tabletenniscalendar.data.CompetitionRepository
 import com.example.tabletenniscalendar.data.CompetitionNotesPreferences
+import com.example.tabletenniscalendar.data.CustomCalendarEvent
+import com.example.tabletenniscalendar.data.CustomCalendarEventPreferences
+import com.example.tabletenniscalendar.data.CustomEventReminderScheduler
 import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.EventLinksPreferences
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
@@ -52,6 +58,21 @@ private enum class AppTab(
     COMPETITIONS(R.string.nav_competitions, R.drawable.ic_list_alt),
     PREFERENCES(R.string.nav_setup, R.drawable.ic_tune)
 }
+
+private fun MainActivity.requestNotificationPermissionIfNeeded() {
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST_CODE
+        )
+    }
+}
+
+private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 2001
 
 class MainActivity : ComponentActivity() {
 
@@ -77,6 +98,12 @@ class MainActivity : ComponentActivity() {
             var matchNotes by remember {
                 mutableStateOf(MatchNotesPreferences.load(baseContext))
             }
+            var customEvents by remember {
+                mutableStateOf(CustomCalendarEventPreferences.load(baseContext))
+            }
+            LaunchedEffect(Unit) {
+                CustomEventReminderScheduler.scheduleAll(baseContext, customEvents)
+            }
             var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
 
             val localizedContext = remember(baseContext, selectedLanguage) {
@@ -96,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         put(competitionId, note)
                     }
                 }
+
                 competitionNotes = updatedNotes
                 CompetitionNotesPreferences.save(baseContext, updatedNotes)
             }
@@ -118,6 +146,35 @@ class MainActivity : ComponentActivity() {
                 }
                 matchNotes = updatedMatches
                 MatchNotesPreferences.save(baseContext, updatedMatches)
+            }
+
+            fun addCustomEvent(event: CustomCalendarEvent) {
+                val updatedEvents = customEvents + event
+                customEvents = updatedEvents
+                CustomCalendarEventPreferences.save(baseContext, updatedEvents)
+                CustomEventReminderScheduler.schedule(baseContext, event)
+                if (event.reminderMinutesBefore != null) {
+                    requestNotificationPermissionIfNeeded()
+                }
+            }
+
+            fun updateCustomEvent(event: CustomCalendarEvent) {
+                val updatedEvents = customEvents.map { current ->
+                    if (current.id == event.id) event else current
+                }
+                customEvents = updatedEvents
+                CustomCalendarEventPreferences.save(baseContext, updatedEvents)
+                CustomEventReminderScheduler.schedule(baseContext, event)
+                if (event.reminderMinutesBefore != null) {
+                    requestNotificationPermissionIfNeeded()
+                }
+            }
+
+            fun removeCustomEvent(eventId: String) {
+                val updatedEvents = customEvents.filterNot { it.id == eventId }
+                customEvents = updatedEvents
+                CustomCalendarEventPreferences.save(baseContext, updatedEvents)
+                CustomEventReminderScheduler.cancel(baseContext, eventId)
             }
 
             val availableCompetitions = remember(
@@ -148,12 +205,13 @@ class MainActivity : ComponentActivity() {
             val calendarCompetitions = remember(
                 availableCompetitions,
                 userSelection.selectedCompetitionIds,
-                userSelection.followedCompetitionIds
+                userSelection.followedCompetitionIds,
+                customEvents
             ) {
                 availableCompetitions.filter {
                     it.id in userSelection.selectedCompetitionIds ||
                         it.id in userSelection.followedCompetitionIds
-                }
+                } + customEvents.map(CustomCalendarEvent::asCompetition)
             }
 
             val onToggleParticipation: (String) -> Unit = { competitionId ->
@@ -220,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+
                         }
                     ) { outerPadding ->
                         val bottomInsets = PaddingValues(
@@ -245,6 +304,10 @@ class MainActivity : ComponentActivity() {
                                     onEventLinksChanged = ::updateEventLinks,
                                     matchNotes = matchNotes,
                                     onMatchNotesChanged = ::updateMatchNotes,
+                                    customEvents = customEvents,
+                                    onAddCustomEvent = ::addCustomEvent,
+                                    onUpdateCustomEvent = ::updateCustomEvent,
+                                    onDeleteCustomEvent = ::removeCustomEvent,
                                     onBrowseCompetitions = { activeTab = AppTab.COMPETITIONS },
                                     modifier = contentModifier
                                 )
@@ -330,6 +393,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+
                     }
                 }
             }

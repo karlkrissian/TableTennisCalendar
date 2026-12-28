@@ -1,5 +1,7 @@
 package com.example.tabletenniscalendar.ui.calendar
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,10 +25,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -34,11 +41,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,6 +74,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.tabletenniscalendar.R
 import com.example.tabletenniscalendar.data.AppLanguage
 import com.example.tabletenniscalendar.data.CalendarDate
@@ -69,6 +83,7 @@ import com.example.tabletenniscalendar.data.CalendarEntry
 import com.example.tabletenniscalendar.data.CalendarYearMonth
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
+import com.example.tabletenniscalendar.data.CustomCalendarEvent
 import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
@@ -81,6 +96,8 @@ import com.example.tabletenniscalendar.ui.components.LanguageMenuButton
 import com.example.tabletenniscalendar.ui.components.typeAccentColor
 import com.example.tabletenniscalendar.ui.theme.TableTennisCalendarTheme
 import java.util.Locale
+import java.util.Calendar
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +115,10 @@ fun CompetitionCalendarScreen(
     onEventLinksChanged: (String, List<EventLink>) -> Unit,
     matchNotes: Map<String, List<MatchNote>>,
     onMatchNotesChanged: (String, List<MatchNote>) -> Unit,
+    customEvents: List<CustomCalendarEvent>,
+    onAddCustomEvent: (CustomCalendarEvent) -> Unit,
+    onUpdateCustomEvent: (CustomCalendarEvent) -> Unit,
+    onDeleteCustomEvent: (String) -> Unit,
     onBrowseCompetitions: () -> Unit,
     modifier: Modifier = Modifier,
     today: CalendarDate = remember { CalendarDate.today() }
@@ -108,6 +129,9 @@ fun CompetitionCalendarScreen(
     var activeTypeFilter by remember { mutableStateOf<CompetitionType?>(null) }
     var inspectedCompetitionId by remember { mutableStateOf<String?>(null) }
     var expandedEventId by remember { mutableStateOf<String?>(null) }
+    var isAddEventDialogOpen by remember { mutableStateOf(false) }
+    var customEventBeingEdited by remember { mutableStateOf<CustomCalendarEvent?>(null) }
+    val customEventsById = remember(customEvents) { customEvents.associateBy { it.id } }
 
     val allEntries = remember(selectedCompetitions) {
         selectedCompetitions.flatMap { comp ->
@@ -168,13 +192,18 @@ fun CompetitionCalendarScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        onClick = {
-                            displayedMonth = today.yearMonth
-                            selectedDate = today
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { isAddEventDialogOpen = true }) {
+                            Text(text = stringResource(R.string.action_add_event))
                         }
-                    ) {
-                        Text(text = stringResource(R.string.action_today))
+                        TextButton(
+                            onClick = {
+                                displayedMonth = today.yearMonth
+                                selectedDate = today
+                            }
+                        ) {
+                            Text(text = stringResource(R.string.action_today))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -275,6 +304,13 @@ fun CompetitionCalendarScreen(
                             onMatchesChanged = { matches ->
                                 onMatchNotesChanged(entry.session.id, matches)
                             },
+                            customEvent = customEventsById[entry.competition.id],
+                            onEditCustomEvent = {
+                                customEventBeingEdited = customEventsById[entry.competition.id]
+                            },
+                            onDeleteCustomEvent = {
+                                onDeleteCustomEvent(entry.competition.id)
+                            },
                             onClick = {
                                 expandedEventId = if (expandedEventId == entry.session.id) {
                                     null
@@ -316,6 +352,13 @@ fun CompetitionCalendarScreen(
                             matches = matchNotes[entry.session.id].orEmpty(),
                             onMatchesChanged = { matches ->
                                 onMatchNotesChanged(entry.session.id, matches)
+                            },
+                            customEvent = customEventsById[entry.competition.id],
+                            onEditCustomEvent = {
+                                customEventBeingEdited = customEventsById[entry.competition.id]
+                            },
+                            onDeleteCustomEvent = {
+                                onDeleteCustomEvent(entry.competition.id)
                             },
                             onClick = {
                                 selectedDate = entry.session.date
@@ -365,6 +408,34 @@ fun CompetitionCalendarScreen(
                 onClose = { inspectedCompetitionId = null }
             )
         }
+    }
+
+    if (isAddEventDialogOpen) {
+        CustomCalendarEventDialog(
+            selectedLanguage = selectedLanguage,
+            initialEvent = null,
+            onDismiss = { isAddEventDialogOpen = false },
+            onSave = { event ->
+                onAddCustomEvent(event)
+                displayedMonth = event.date.yearMonth
+                selectedDate = event.date
+                isAddEventDialogOpen = false
+            }
+        )
+    }
+
+    customEventBeingEdited?.let { event ->
+        CustomCalendarEventDialog(
+            selectedLanguage = selectedLanguage,
+            initialEvent = event,
+            onDismiss = { customEventBeingEdited = null },
+            onSave = { updatedEvent ->
+                onUpdateCustomEvent(updatedEvent)
+                displayedMonth = updatedEvent.date.yearMonth
+                selectedDate = updatedEvent.date
+                customEventBeingEdited = null
+            }
+        )
     }
 }
 
@@ -744,15 +815,306 @@ private fun NoCompetitionsSelectedCard(onBrowseCompetitions: () -> Unit) {
 }
 
 @Composable
+private fun CustomCalendarEventDialog(
+    selectedLanguage: AppLanguage,
+    initialEvent: CustomCalendarEvent?,
+    onDismiss: () -> Unit,
+    onSave: (CustomCalendarEvent) -> Unit
+) {
+    val locale = selectedLanguage.locale
+    var title by remember(initialEvent?.id) { mutableStateOf(initialEvent?.title.orEmpty()) }
+    var eventDate by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.date ?: CalendarDate.today())
+    }
+    var startTime by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.startTime.orEmpty())
+    }
+    var location by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.location.orEmpty())
+    }
+    var description by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.description.orEmpty())
+    }
+    var url by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.url.orEmpty())
+    }
+    var reminderMinutesBefore by remember(initialEvent?.id) {
+        mutableStateOf(initialEvent?.reminderMinutesBefore)
+    }
+    var isDatePickerOpen by remember { mutableStateOf(false) }
+    var isReminderMenuOpen by remember { mutableStateOf(false) }
+
+    val validTime = isValidEventTime(startTime)
+    val trimmedUrl = url.trim()
+    val validUrl = trimmedUrl.isBlank() || isValidEventUrl(trimmedUrl)
+    val canSave = title.isNotBlank() &&
+        startTime.isNotBlank() &&
+        validTime &&
+        location.isNotBlank() &&
+        validUrl
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(
+                        if (initialEvent == null) {
+                            R.string.custom_event_title
+                        } else {
+                            R.string.custom_event_edit_title
+                        }
+                    ),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.custom_event_name)) }
+                )
+                OutlinedButton(
+                    onClick = { isDatePickerOpen = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = stringResource(R.string.custom_event_date),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Text(text = eventDate.formatFull(locale))
+                    }
+                }
+                OutlinedTextField(
+                    value = startTime,
+                    onValueChange = { startTime = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.custom_event_time)) },
+                    placeholder = { Text(text = "18:30") },
+                    isError = startTime.isNotBlank() && !validTime,
+                    supportingText = if (startTime.isNotBlank() && !validTime) {
+                        { Text(text = stringResource(R.string.custom_event_invalid_time)) }
+                    } else {
+                        null
+                    }
+                )
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.custom_event_location)) }
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    label = {
+                        Text(text = stringResource(R.string.custom_event_description))
+                    }
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.custom_event_url)) },
+                    isError = trimmedUrl.isNotBlank() && !validUrl,
+                    supportingText = if (trimmedUrl.isNotBlank() && !validUrl) {
+                        { Text(text = stringResource(R.string.custom_event_invalid_url)) }
+                    } else {
+                        null
+                    }
+                )
+                Box {
+                    OutlinedButton(
+                        onClick = { isReminderMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = stringResource(R.string.custom_event_reminder),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                text = stringResource(
+                                    reminderLabelRes(reminderMinutesBefore)
+                                )
+                            )
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = isReminderMenuOpen,
+                        onDismissRequest = { isReminderMenuOpen = false }
+                    ) {
+                        reminderOptions.forEach { minutes ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(reminderLabelRes(minutes))
+                                    )
+                                },
+                                onClick = {
+                                    reminderMinutesBefore = minutes
+                                    isReminderMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (!canSave) {
+                    Text(
+                        text = stringResource(R.string.custom_event_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(R.string.custom_event_cancel))
+                    }
+                    Button(
+                        onClick = {
+                            onSave(
+                                CustomCalendarEvent(
+                                    title = title.trim(),
+                                    date = eventDate,
+                                    startTime = startTime.trim(),
+                                    location = location.trim(),
+                                    description = description.trim(),
+                                    url = trimmedUrl.takeIf { it.isNotBlank() },
+                                    reminderMinutesBefore = reminderMinutesBefore
+                                ).let { edited ->
+                                    initialEvent?.copy(
+                                        title = edited.title,
+                                        date = edited.date,
+                                        startTime = edited.startTime,
+                                        location = edited.location,
+                                        description = edited.description,
+                                        url = edited.url,
+                                        reminderMinutesBefore = edited.reminderMinutesBefore
+                                    ) ?: edited
+                                }
+                            )
+                        },
+                        enabled = canSave
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (initialEvent == null) {
+                                    R.string.custom_event_save
+                                } else {
+                                    R.string.custom_event_save_changes
+                                }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (isDatePickerOpen) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = eventDate.toUtcMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { isDatePickerOpen = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let {
+                            eventDate = it.toCalendarDate()
+                        }
+                        isDatePickerOpen = false
+                    }
+                ) {
+                    Text(text = stringResource(R.string.action_done))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isDatePickerOpen = false }) {
+                    Text(text = stringResource(R.string.custom_event_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+private fun isValidEventTime(value: String): Boolean {
+    val parts = value.trim().split(":")
+    if (parts.size != 2) return false
+    val hour = parts[0].toIntOrNull() ?: return false
+    val minute = parts[1].toIntOrNull() ?: return false
+    return hour in 0..23 && minute in 0..59 && parts[0].length == 2 && parts[1].length == 2
+}
+
+private fun isValidEventUrl(value: String): Boolean =
+    value.startsWith("https://") || value.startsWith("http://")
+
+private val reminderOptions = listOf<Int?>(null, 5, 15, 60, 1440, 10080)
+
+private fun reminderLabelRes(minutes: Int?): Int = when (minutes) {
+    5 -> R.string.custom_event_reminder_5
+    15 -> R.string.custom_event_reminder_15
+    60 -> R.string.custom_event_reminder_60
+    1440 -> R.string.custom_event_reminder_1440
+    10080 -> R.string.custom_event_reminder_10080
+    else -> R.string.custom_event_no_reminder
+}
+
+private fun CalendarDate.toUtcMillis(): Long =
+    Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(year, month - 1, day, 0, 0, 0)
+    }.timeInMillis
+
+private fun Long.toCalendarDate(): CalendarDate =
+    Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = this@toCalendarDate
+    }.let {
+        CalendarDate(
+            year = it.get(Calendar.YEAR),
+            month = it.get(Calendar.MONTH) + 1,
+            day = it.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+@Composable
 private fun CalendarEntryCard(
     entry: CalendarEntry,
     language: AppLanguage,
     isExpanded: Boolean,
     isFollowed: Boolean,
+    customEvent: CustomCalendarEvent?,
     note: String,
     onNoteChanged: (String) -> Unit,
     matches: List<MatchNote>,
     onMatchesChanged: (List<MatchNote>) -> Unit,
+    onEditCustomEvent: () -> Unit,
+    onDeleteCustomEvent: () -> Unit,
     onClick: () -> Unit,
     onDetailsClick: () -> Unit
 ) {
@@ -866,18 +1228,92 @@ private fun CalendarEntryCard(
             }
 
             if (isExpanded) {
-                FullscreenNoteField(
-                    note = note,
-                    onNoteChanged = onNoteChanged,
-                    matches = matches,
-                    onMatchesChanged = onMatchesChanged,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TextButton(
-                    onClick = onDetailsClick,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(text = stringResource(R.string.action_details))
+                if (customEvent != null) {
+                    competition.description.resolve(language)
+                        .takeIf { it.isNotBlank() }
+                        ?.let { description ->
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    competition.officialUrl?.let { url ->
+                        val context = LocalContext.current
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                )
+                            },
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text(text = stringResource(R.string.custom_event_open_url))
+                        }
+                    }
+                    TextButton(
+                        onClick = onEditCustomEvent,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(text = stringResource(R.string.custom_event_edit))
+                    }
+                    var showDeleteConfirmation by remember { mutableStateOf(false) }
+                    TextButton(
+                        onClick = { showDeleteConfirmation = true },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(text = stringResource(R.string.custom_event_delete))
+                    }
+                    if (showDeleteConfirmation) {
+                        AlertDialog(
+                            onDismissRequest = { showDeleteConfirmation = false },
+                            title = {
+                                Text(text = stringResource(R.string.custom_event_delete))
+                            },
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        R.string.custom_event_delete_confirmation
+                                    )
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showDeleteConfirmation = false
+                                        onDeleteCustomEvent()
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.custom_event_delete_confirm
+                                        )
+                                    )
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = { showDeleteConfirmation = false }
+                                ) {
+                                    Text(text = stringResource(R.string.custom_event_cancel))
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    FullscreenNoteField(
+                        note = note,
+                        onNoteChanged = onNoteChanged,
+                        matches = matches,
+                        onMatchesChanged = onMatchesChanged,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TextButton(
+                        onClick = onDetailsClick,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(text = stringResource(R.string.action_details))
+                    }
                 }
             }
         }
@@ -910,6 +1346,10 @@ private fun CompetitionCalendarFrenchPreview() {
             onEventLinksChanged = { _, _ -> },
             matchNotes = emptyMap(),
             onMatchNotesChanged = { _, _ -> },
+            customEvents = emptyList(),
+            onAddCustomEvent = {},
+            onUpdateCustomEvent = {},
+            onDeleteCustomEvent = {},
             onBrowseCompetitions = {},
             today = sampleToday
         )
