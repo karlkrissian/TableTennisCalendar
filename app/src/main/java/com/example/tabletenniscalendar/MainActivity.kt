@@ -36,6 +36,8 @@ import com.example.tabletenniscalendar.data.CompetitionNotesPreferences
 import com.example.tabletenniscalendar.data.CustomCalendarEvent
 import com.example.tabletenniscalendar.data.CustomCalendarEventPreferences
 import com.example.tabletenniscalendar.data.CustomEventReminderScheduler
+import com.example.tabletenniscalendar.data.EventReminder
+import com.example.tabletenniscalendar.data.EventReminderPreferences
 import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.EventLinksPreferences
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
@@ -101,8 +103,12 @@ class MainActivity : ComponentActivity() {
             var customEvents by remember {
                 mutableStateOf(CustomCalendarEventPreferences.load(baseContext))
             }
+            var eventReminders by remember {
+                mutableStateOf(EventReminderPreferences.load(baseContext))
+            }
             LaunchedEffect(Unit) {
                 CustomEventReminderScheduler.scheduleAll(baseContext, customEvents)
+                CustomEventReminderScheduler.scheduleAllReminders(baseContext, eventReminders)
             }
             var activeTab by remember { mutableStateOf(AppTab.CALENDAR) }
 
@@ -175,6 +181,28 @@ class MainActivity : ComponentActivity() {
                 customEvents = updatedEvents
                 CustomCalendarEventPreferences.save(baseContext, updatedEvents)
                 CustomEventReminderScheduler.cancel(baseContext, eventId)
+            }
+
+            fun updateEventReminder(eventId: String, reminder: EventReminder?) {
+                val updatedReminders = eventReminders.toMutableList().apply {
+                    reminder?.let { updated ->
+                        removeAll { it.eventId == updated.eventId }
+                        add(updated)
+                    } ?: removeAll { it.eventId == eventId }
+                }
+                if (reminder == null) {
+                    CustomEventReminderScheduler.cancel(baseContext, eventId)
+                } else {
+                    CustomEventReminderScheduler.schedule(baseContext, reminder)
+                    if (
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        requestNotificationPermissionIfNeeded()
+                    }
+                }
+                eventReminders = updatedReminders
+                EventReminderPreferences.save(baseContext, updatedReminders)
             }
 
             val availableCompetitions = remember(
@@ -304,6 +332,10 @@ class MainActivity : ComponentActivity() {
                                     onEventLinksChanged = ::updateEventLinks,
                                     matchNotes = matchNotes,
                                     onMatchNotesChanged = ::updateMatchNotes,
+                                    eventReminders = eventReminders.associate {
+                                        it.eventId to it.minutesBefore
+                                    },
+                                    onEventReminderChanged = ::updateEventReminder,
                                     customEvents = customEvents,
                                     onAddCustomEvent = ::addCustomEvent,
                                     onUpdateCustomEvent = ::updateCustomEvent,

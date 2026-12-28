@@ -84,6 +84,7 @@ import com.example.tabletenniscalendar.data.CalendarYearMonth
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.CustomCalendarEvent
+import com.example.tabletenniscalendar.data.EventReminder
 import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.FakeLeagueCompetitionRepository
@@ -115,6 +116,8 @@ fun CompetitionCalendarScreen(
     onEventLinksChanged: (String, List<EventLink>) -> Unit,
     matchNotes: Map<String, List<MatchNote>>,
     onMatchNotesChanged: (String, List<MatchNote>) -> Unit,
+    eventReminders: Map<String, Int>,
+    onEventReminderChanged: (String, EventReminder?) -> Unit,
     customEvents: List<CustomCalendarEvent>,
     onAddCustomEvent: (CustomCalendarEvent) -> Unit,
     onUpdateCustomEvent: (CustomCalendarEvent) -> Unit,
@@ -304,6 +307,25 @@ fun CompetitionCalendarScreen(
                             onMatchesChanged = { matches ->
                                 onMatchNotesChanged(entry.session.id, matches)
                             },
+                            reminderMinutesBefore = eventReminders[entry.session.id],
+                            onReminderChanged = { minutes ->
+                                onEventReminderChanged(
+                                    entry.session.id,
+                                    minutes?.let {
+                                        EventReminder(
+                                            eventId = entry.session.id,
+                                            title = entry.competition.title.resolve(selectedLanguage),
+                                            date = entry.session.date,
+                                            startTime = entry.session.startTime,
+                                            location = entry.session.location,
+                                            description = entry.competition.description.resolve(
+                                                selectedLanguage
+                                            ),
+                                            minutesBefore = it
+                                        )
+                                    }
+                                )
+                            },
                             customEvent = customEventsById[entry.competition.id],
                             onEditCustomEvent = {
                                 customEventBeingEdited = customEventsById[entry.competition.id]
@@ -352,6 +374,25 @@ fun CompetitionCalendarScreen(
                             matches = matchNotes[entry.session.id].orEmpty(),
                             onMatchesChanged = { matches ->
                                 onMatchNotesChanged(entry.session.id, matches)
+                            },
+                            reminderMinutesBefore = eventReminders[entry.session.id],
+                            onReminderChanged = { minutes ->
+                                onEventReminderChanged(
+                                    entry.session.id,
+                                    minutes?.let {
+                                        EventReminder(
+                                            eventId = entry.session.id,
+                                            title = entry.competition.title.resolve(selectedLanguage),
+                                            date = entry.session.date,
+                                            startTime = entry.session.startTime,
+                                            location = entry.session.location,
+                                            description = entry.competition.description.resolve(
+                                                selectedLanguage
+                                            ),
+                                            minutesBefore = it
+                                        )
+                                    }
+                                )
                             },
                             customEvent = customEventsById[entry.competition.id],
                             onEditCustomEvent = {
@@ -1103,6 +1144,50 @@ private fun Long.toCalendarDate(): CalendarDate =
     }
 
 @Composable
+private fun EventReminderSelector(
+    reminderMinutesBefore: Int?,
+    onReminderChanged: (Int?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isMenuOpen by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { isMenuOpen = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = stringResource(R.string.custom_event_reminder))
+                Text(
+                    text = stringResource(reminderLabelRes(reminderMinutesBefore)),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { isMenuOpen = false }
+        ) {
+            reminderOptions.forEach { minutes ->
+                DropdownMenuItem(
+                    text = {
+                        Text(text = stringResource(reminderLabelRes(minutes)))
+                    },
+                    onClick = {
+                        isMenuOpen = false
+                        onReminderChanged(minutes)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CalendarEntryCard(
     entry: CalendarEntry,
     language: AppLanguage,
@@ -1113,6 +1198,8 @@ private fun CalendarEntryCard(
     onNoteChanged: (String) -> Unit,
     matches: List<MatchNote>,
     onMatchesChanged: (List<MatchNote>) -> Unit,
+    reminderMinutesBefore: Int?,
+    onReminderChanged: (Int?) -> Unit,
     onEditCustomEvent: () -> Unit,
     onDeleteCustomEvent: () -> Unit,
     onClick: () -> Unit,
@@ -1301,6 +1388,11 @@ private fun CalendarEntryCard(
                         )
                     }
                 } else {
+                    EventReminderSelector(
+                        reminderMinutesBefore = reminderMinutesBefore,
+                        onReminderChanged = onReminderChanged,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     FullscreenNoteField(
                         note = note,
                         onNoteChanged = onNoteChanged,
@@ -1346,6 +1438,8 @@ private fun CompetitionCalendarFrenchPreview() {
             onEventLinksChanged = { _, _ -> },
             matchNotes = emptyMap(),
             onMatchNotesChanged = { _, _ -> },
+            eventReminders = emptyMap(),
+            onEventReminderChanged = { _, _ -> },
             customEvents = emptyList(),
             onAddCustomEvent = {},
             onUpdateCustomEvent = {},
