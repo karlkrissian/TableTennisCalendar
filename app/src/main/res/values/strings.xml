@@ -92,6 +92,11 @@
     <string name="match_result_win">Match won</string>
     <string name="match_result_loss">Match lost</string>
     <string name="match_result_in_progress">Match in progress</string>
+    <string name="match_photos_section">Photos (optional)</string>
+    <string name="match_add_photo">Add photos</string>
+    <string name="match_take_photo">Take a photo</string>
+    <string name="match_photo_unavailable">Photo unavailable</string>
+    <string name="match_photo_import_failed">Some photos could not be added.</string>
     <string name="match_equipment_section">Opponent game characteristics (optional)</string>
     <string name="match_racket_type">Racket type</string>
     <string name="match_rubber_type">Rubber type</string>

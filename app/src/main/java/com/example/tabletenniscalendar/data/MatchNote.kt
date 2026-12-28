@@ -65,5 +65,6 @@ data class MatchNote(
     val forehandRubber: RubberSpecification = RubberSpecification(),
     val backhandRubber: RubberSpecification = RubberSpecification(),
     val handedness: OpponentHandedness? = null,
-    val grip: RacketGrip? = null
+    val grip: RacketGrip? = null,
+    val photoPaths: List<String> = emptyList()
 )

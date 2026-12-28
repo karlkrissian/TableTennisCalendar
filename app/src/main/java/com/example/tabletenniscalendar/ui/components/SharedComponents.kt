@@ -1,12 +1,19 @@
 package com.example.tabletenniscalendar.ui.components
 
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,7 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,10 +70,13 @@ import com.example.tabletenniscalendar.data.GeographyCatalog
 import com.example.tabletenniscalendar.data.GameScore
 import com.example.tabletenniscalendar.data.MatchFormat
 import com.example.tabletenniscalendar.data.MatchNote
+import com.example.tabletenniscalendar.data.MatchPhotoStorage
 import com.example.tabletenniscalendar.data.OpponentHandedness
 import com.example.tabletenniscalendar.data.RacketGrip
 import com.example.tabletenniscalendar.data.RubberSpecification
 import com.example.tabletenniscalendar.data.RubberType
+import java.io.File
+import java.util.UUID
 
 @Composable
 fun LanguageMenuButton(
@@ -692,6 +705,51 @@ private fun MatchNoteEditor(
     var formatExpanded by remember { mutableStateOf(false) }
     var handednessExpanded by remember { mutableStateOf(false) }
     var gripExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        val copiedPaths = uris.mapNotNull {
+            MatchPhotoStorage.copyFromUri(context, match.id, it)
+        }
+        if (copiedPaths.size < uris.size) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.match_photo_import_failed),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        if (copiedPaths.isNotEmpty()) {
+            onChanged(match.copy(photoPaths = match.photoPaths + copiedPaths))
+        }
+    }
+    var pendingCameraCapture by remember { mutableStateOf<Pair<File, Uri>?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val cameraCapture = pendingCameraCapture
+        pendingCameraCapture = null
+        if (cameraCapture != null) {
+            val (cameraFile, cameraUri) = cameraCapture
+            if (success) {
+                val copiedPath = MatchPhotoStorage.copyFromUri(
+                    context,
+                    match.id,
+                    cameraUri
+                )
+                if (copiedPath != null) {
+                    onChanged(match.copy(photoPaths = match.photoPaths + copiedPath))
+                } else {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.match_photo_import_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            cameraFile.delete()
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -712,7 +770,10 @@ private fun MatchNoteEditor(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                TextButton(onClick = onRemove) {
+                TextButton(onClick = {
+                    match.photoPaths.forEach(MatchPhotoStorage::delete)
+                    onRemove()
+                }) {
                     Text(text = stringResource(R.string.match_remove))
                 }
             }
@@ -894,6 +955,27 @@ private fun MatchNoteEditor(
                     )
                 }
             }
+            MatchPhotosEditor(
+                photoPaths = match.photoPaths,
+                onAddPhoto = { photoPickerLauncher.launch("image/*") },
+                onTakePhoto = {
+                    val cameraFile = File(
+                        context.cacheDir,
+                        "match_capture_${UUID.randomUUID()}.jpg"
+                    )
+                    val cameraUri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            cameraFile
+                    )
+                    pendingCameraCapture = cameraFile to cameraUri
+                    cameraLauncher.launch(cameraUri)
+                },
+                onRemovePhoto = { path ->
+                    MatchPhotoStorage.delete(path)
+                    onChanged(match.copy(photoPaths = match.photoPaths - path))
+                }
+            )
             Text(
                 text = stringResource(R.string.match_equipment_section),
                 style = MaterialTheme.typography.labelLarge,
@@ -963,6 +1045,67 @@ private fun MatchNoteEditor(
                                 onChanged(match.copy(grip = grip))
                             }
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchPhotosEditor(
+    photoPaths: List<String>,
+    onAddPhoto: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onRemovePhoto: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.match_photos_section),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onAddPhoto) {
+                Text(text = stringResource(R.string.match_add_photo))
+            }
+            OutlinedButton(onClick = onTakePhoto) {
+                Text(text = stringResource(R.string.match_take_photo))
+            }
+        }
+        if (photoPaths.isNotEmpty()) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                photoPaths.forEach { path ->
+                    val bitmap = remember(path) {
+                        BitmapFactory.decodeFile(path)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    ) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.match_photo_unavailable),
+                                modifier = Modifier.padding(8.dp),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        TextButton(
+                            onClick = { onRemovePhoto(path) },
+                            modifier = Modifier.align(Alignment.TopEnd)
+                        ) {
+                            Text(text = "×")
+                        }
                     }
                 }
             }

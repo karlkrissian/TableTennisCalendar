@@ -55,6 +55,7 @@ object MatchNotesPreferences {
             .put("backhandRubber", backhandRubber.toJson())
             .put("handedness", handedness?.name)
             .put("grip", grip?.name)
+            .put("photoPaths", JSONArray(photoPaths))
             .put(
                 "scores",
                 JSONArray(scores.map { score ->
@@ -86,6 +87,11 @@ object MatchNotesPreferences {
                 ?: legacyRubberSpecification(),
             backhandRubber = optJSONObject("backhandRubber")?.toRubberSpecification()
                 ?: legacyRubberSpecification(),
+            photoPaths = optJSONArray("photoPaths")?.let { photos ->
+                (0 until photos.length()).mapNotNull { index ->
+                    photos.optString(index).takeIf { it.isNotBlank() }
+                }
+            }.orEmpty(),
             handedness = optString("handedness")
                 .takeIf { it.isNotBlank() }
                 ?.let { runCatching { OpponentHandedness.valueOf(it) }.getOrNull() },
