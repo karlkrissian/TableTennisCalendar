@@ -71,10 +71,14 @@ import com.example.tabletenniscalendar.data.GameScore
 import com.example.tabletenniscalendar.data.MatchFormat
 import com.example.tabletenniscalendar.data.MatchNote
 import com.example.tabletenniscalendar.data.MatchPhotoStorage
+import com.example.tabletenniscalendar.data.OpponentProfile
+import com.example.tabletenniscalendar.data.OpponentProfilesPreferences
 import com.example.tabletenniscalendar.data.OpponentHandedness
 import com.example.tabletenniscalendar.data.RacketGrip
 import com.example.tabletenniscalendar.data.RubberSpecification
 import com.example.tabletenniscalendar.data.RubberType
+import com.example.tabletenniscalendar.data.applyTo
+import com.example.tabletenniscalendar.data.toOpponentProfile
 import java.io.File
 import java.util.UUID
 
@@ -706,6 +710,10 @@ private fun MatchNoteEditor(
     var handednessExpanded by remember { mutableStateOf(false) }
     var gripExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    var opponentProfiles by remember {
+        mutableStateOf(OpponentProfilesPreferences.load(context))
+    }
+    var opponentProfileMenuOpen by remember { mutableStateOf(false) }
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris ->
@@ -777,6 +785,74 @@ private fun MatchNoteEditor(
                     Text(text = stringResource(R.string.match_remove))
                 }
             }
+            if (opponentProfiles.isNotEmpty()) {
+                Box {
+                    OutlinedButton(
+                        onClick = { opponentProfileMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = stringResource(R.string.match_favorite_opponent_select))
+                    }
+                    DropdownMenu(
+                        expanded = opponentProfileMenuOpen,
+                        onDismissRequest = { opponentProfileMenuOpen = false }
+                    ) {
+                        opponentProfiles.forEach { profile ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = profile.name +
+                                            profile.firstName.takeIf { it.isNotBlank() }
+                                                ?.let { " $it" }.orEmpty() +
+                                            profile.ranking.takeIf { it.isNotBlank() }
+                                                ?.let { " ($it)" }.orEmpty()
+                                    )
+                                },
+                                onClick = {
+                                    opponentProfileMenuOpen = false
+                                    onChanged(profile.applyTo(match))
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (match.opponentName.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            val profile = match.toOpponentProfile()
+                            opponentProfiles =
+                                OpponentProfilesPreferences.upsert(context, profile)
+                            onChanged(match.copy(opponentProfileId = profile.id))
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (match.opponentProfileId == null) {
+                                    R.string.match_favorite_opponent_add
+                                } else {
+                                    R.string.match_favorite_opponent_update
+                                }
+                            )
+                        )
+                    }
+                    match.opponentProfileId?.let { profileId ->
+                        TextButton(
+                            onClick = {
+                                opponentProfiles =
+                                    OpponentProfilesPreferences.remove(context, profileId)
+                                onChanged(match.copy(opponentProfileId = null))
+                            }
+                        ) {
+                            Text(text = stringResource(R.string.match_favorite_opponent_remove))
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = match.opponentName,
                 onValueChange = { onChanged(match.copy(opponentName = it)) },
@@ -784,6 +860,30 @@ private fun MatchNoteEditor(
                 label = { Text(text = stringResource(R.string.match_opponent_name)) },
                 singleLine = true
             )
+            OutlinedTextField(
+                value = match.opponentFirstName,
+                onValueChange = { onChanged(match.copy(opponentFirstName = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(text = stringResource(R.string.match_opponent_first_name)) },
+                singleLine = true
+            )
+            if (match.opponentName.isNotBlank() || match.opponentFirstName.isNotBlank()) {
+                TextButton(
+                    onClick = {
+                        val searchUri = Uri.Builder()
+                            .scheme("https")
+                            .authority("malicence.fftt.com")
+                            .path("/consultation/classements/national")
+                            .appendQueryParameter("name", match.opponentName.trim())
+                            .appendQueryParameter("firstName", match.opponentFirstName.trim())
+                            .build()
+                        context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(text = stringResource(R.string.match_search_fftt))
+                }
+            }
             OutlinedTextField(
                 value = match.opponentRanking,
                 onValueChange = { onChanged(match.copy(opponentRanking = it)) },

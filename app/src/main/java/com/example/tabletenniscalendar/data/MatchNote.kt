@@ -56,7 +56,9 @@ data class GameScore(
 
 data class MatchNote(
     val id: String = UUID.randomUUID().toString(),
+    val opponentProfileId: String? = null,
     val opponentName: String = "",
+    val opponentFirstName: String = "",
     val opponentRanking: String = "",
     val format: MatchFormat = MatchFormat.BEST_OF_3,
     val scores: List<GameScore> = List(format.gamesCount) { GameScore() },

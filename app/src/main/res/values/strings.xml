@@ -14,6 +14,11 @@
     <string name="custom_event_name">Event name</string>
     <string name="custom_event_date">Date</string>
     <string name="custom_event_time">Time</string>
+    <string name="custom_event_time_not_specified">Select a time</string>
+    <string name="custom_event_suggestions">Suggestions</string>
+    <string name="custom_event_no_suggestions">No suggestions yet</string>
+    <string name="custom_event_add_favorite">Add to favorites</string>
+    <string name="custom_event_remove_favorite">Remove from favorites</string>
     <string name="custom_event_location">Location</string>
     <string name="custom_event_description">Additional information (optional)</string>
     <string name="custom_event_url">Web page (optional)</string>
@@ -81,7 +86,13 @@
     <string name="match_add">Add a match</string>
     <string name="match_title">Match %1$d</string>
     <string name="match_opponent_name">Opponent name</string>
+    <string name="match_opponent_first_name">Opponent first name</string>
     <string name="match_opponent_ranking">Opponent ranking</string>
+    <string name="match_favorite_opponent_select">Choose favorite opponent</string>
+    <string name="match_favorite_opponent_add">Save as favorite</string>
+    <string name="match_favorite_opponent_update">Update favorite</string>
+    <string name="match_favorite_opponent_remove">Remove favorite</string>
+    <string name="match_search_fftt">Search on FFTT website</string>
     <string name="match_format">Match format</string>
     <string name="match_best_of_3">Best of 3 games</string>
     <string name="match_best_of_5">Best of 5 games</string>

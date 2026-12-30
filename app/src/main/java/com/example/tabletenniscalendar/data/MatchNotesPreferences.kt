@@ -46,7 +46,9 @@ object MatchNotesPreferences {
     private fun MatchNote.toJson(): JSONObject =
         JSONObject()
             .put("id", id)
+            .put("opponentProfileId", opponentProfileId)
             .put("opponentName", opponentName)
+            .put("opponentFirstName", opponentFirstName)
             .put("opponentRanking", opponentRanking)
             .put("gamesCount", format.gamesCount)
             .put("racketType", racketType)
@@ -77,7 +79,10 @@ object MatchNotesPreferences {
         }
         return MatchNote(
             id = optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+            opponentProfileId = optString("opponentProfileId")
+                .takeIf { it.isNotBlank() },
             opponentName = optString("opponentName"),
+            opponentFirstName = optString("opponentFirstName"),
             opponentRanking = optString("opponentRanking"),
             format = format,
             scores = scores,

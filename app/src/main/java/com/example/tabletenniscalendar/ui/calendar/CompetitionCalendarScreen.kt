@@ -84,6 +84,7 @@ import com.example.tabletenniscalendar.data.CalendarYearMonth
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.CustomCalendarEvent
+import com.example.tabletenniscalendar.data.CustomEventSuggestionsPreferences
 import com.example.tabletenniscalendar.data.EventReminder
 import com.example.tabletenniscalendar.data.EventLink
 import com.example.tabletenniscalendar.data.MatchNote
@@ -863,6 +864,78 @@ private fun NoCompetitionsSelectedCard(onBrowseCompetitions: () -> Unit) {
 }
 
 @Composable
+private fun SuggestionField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    suggestions: List<String>,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text(text = label) }
+            )
+            Box {
+                OutlinedButton(onClick = { onMenuExpandedChange(true) }) {
+                    Text(text = stringResource(R.string.custom_event_suggestions))
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { onMenuExpandedChange(false) }
+                ) {
+                    if (suggestions.isEmpty()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(text = stringResource(R.string.custom_event_no_suggestions))
+                            },
+                            onClick = { onMenuExpandedChange(false) }
+                        )
+                    } else {
+                        suggestions.forEach { suggestion ->
+                            DropdownMenuItem(
+                                text = { Text(text = suggestion) },
+                                onClick = {
+                                    onValueChange(suggestion)
+                                    onMenuExpandedChange(false)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (value.trim().isNotBlank()) {
+            TextButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(
+                    text = stringResource(
+                        if (isFavorite) {
+                            R.string.custom_event_remove_favorite
+                        } else {
+                            R.string.custom_event_add_favorite
+                        }
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CustomCalendarEventDialog(
     selectedLanguage: AppLanguage,
     initialEvent: CustomCalendarEvent?,
@@ -870,12 +943,15 @@ private fun CustomCalendarEventDialog(
     onSave: (CustomCalendarEvent) -> Unit
 ) {
     val locale = selectedLanguage.locale
+    val context = LocalContext.current
     var title by remember(initialEvent?.id) { mutableStateOf(initialEvent?.title.orEmpty()) }
     var eventDate by remember(initialEvent?.id) {
         mutableStateOf(initialEvent?.date ?: CalendarDate.today())
     }
     var startTime by remember(initialEvent?.id) {
-        mutableStateOf(initialEvent?.startTime.orEmpty())
+        mutableStateOf(
+            initialEvent?.startTime?.takeIf { it.isNotBlank() } ?: defaultEventTime()
+        )
     }
     var location by remember(initialEvent?.id) {
         mutableStateOf(initialEvent?.location.orEmpty())
@@ -890,7 +966,25 @@ private fun CustomCalendarEventDialog(
         mutableStateOf(initialEvent?.reminderMinutesBefore)
     }
     var isDatePickerOpen by remember { mutableStateOf(false) }
+    var isTimeMenuOpen by remember { mutableStateOf(false) }
     var isReminderMenuOpen by remember { mutableStateOf(false) }
+    var isTitleMenuOpen by remember { mutableStateOf(false) }
+    var isLocationMenuOpen by remember { mutableStateOf(false) }
+    var favoriteTitles by remember(initialEvent?.id) {
+        mutableStateOf(CustomEventSuggestionsPreferences.favoriteTitles(context))
+    }
+    var favoriteLocations by remember(initialEvent?.id) {
+        mutableStateOf(CustomEventSuggestionsPreferences.favoriteLocations(context))
+    }
+    val recentTitles = remember(initialEvent?.id) {
+        CustomEventSuggestionsPreferences.recentTitles(context)
+    }
+    val recentLocations = remember(initialEvent?.id) {
+        CustomEventSuggestionsPreferences.recentLocations(context)
+    }
+    val timeOptions = remember(startTime) {
+        (eventTimeOptions + startTime.takeIf { it.isNotBlank() }).filterNotNull().distinct()
+    }
 
     val validTime = isValidEventTime(startTime)
     val trimmedUrl = url.trim()
@@ -929,12 +1023,22 @@ private fun CustomCalendarEventDialog(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                OutlinedTextField(
+                SuggestionField(
                     value = title,
                     onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(text = stringResource(R.string.custom_event_name)) }
+                    label = stringResource(R.string.custom_event_name),
+                    suggestions = (favoriteTitles + recentTitles).distinct(),
+                    menuExpanded = isTitleMenuOpen,
+                    onMenuExpandedChange = { isTitleMenuOpen = it },
+                    isFavorite = title.trim() in favoriteTitles,
+                    onToggleFavorite = {
+                        val value = title.trim()
+                        if (value.isNotBlank()) {
+                            CustomEventSuggestionsPreferences.toggleFavoriteTitle(context, value)
+                            favoriteTitles =
+                                CustomEventSuggestionsPreferences.favoriteTitles(context)
+                        }
+                    }
                 )
                 OutlinedButton(
                     onClick = { isDatePickerOpen = true },
@@ -948,26 +1052,70 @@ private fun CustomCalendarEventDialog(
                         Text(text = eventDate.formatFull(locale))
                     }
                 }
-                OutlinedTextField(
-                    value = startTime,
-                    onValueChange = { startTime = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(text = stringResource(R.string.custom_event_time)) },
-                    placeholder = { Text(text = "18:30") },
-                    isError = startTime.isNotBlank() && !validTime,
-                    supportingText = if (startTime.isNotBlank() && !validTime) {
-                        { Text(text = stringResource(R.string.custom_event_invalid_time)) }
-                    } else {
-                        null
+                Box {
+                    OutlinedButton(
+                        onClick = { isTimeMenuOpen = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = stringResource(R.string.custom_event_time),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                text = startTime.ifBlank {
+                                    stringResource(R.string.custom_event_time_not_specified)
+                                }
+                            )
+                        }
                     }
-                )
-                OutlinedTextField(
+                    DropdownMenu(
+                        expanded = isTimeMenuOpen,
+                        onDismissRequest = { isTimeMenuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        R.string.custom_event_time_not_specified
+                                    )
+                                )
+                            },
+                            onClick = {
+                                startTime = ""
+                                isTimeMenuOpen = false
+                            }
+                        )
+                        timeOptions.forEach { time ->
+                            DropdownMenuItem(
+                                text = { Text(text = time) },
+                                onClick = {
+                                    startTime = time
+                                    isTimeMenuOpen = false
+                                }
+                            )
+                        }
+                    }
+                }
+                SuggestionField(
                     value = location,
                     onValueChange = { location = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(text = stringResource(R.string.custom_event_location)) }
+                    label = stringResource(R.string.custom_event_location),
+                    suggestions = (favoriteLocations + recentLocations).distinct(),
+                    menuExpanded = isLocationMenuOpen,
+                    onMenuExpandedChange = { isLocationMenuOpen = it },
+                    isFavorite = location.trim() in favoriteLocations,
+                    onToggleFavorite = {
+                        val value = location.trim()
+                        if (value.isNotBlank()) {
+                            CustomEventSuggestionsPreferences.toggleFavoriteLocation(
+                                context,
+                                value
+                            )
+                            favoriteLocations =
+                                CustomEventSuggestionsPreferences.favoriteLocations(context)
+                        }
+                    }
                 )
                 OutlinedTextField(
                     value = description,
@@ -1043,6 +1191,11 @@ private fun CustomCalendarEventDialog(
                     }
                     Button(
                         onClick = {
+                            CustomEventSuggestionsPreferences.record(
+                                context,
+                                title,
+                                location
+                            )
                             onSave(
                                 CustomCalendarEvent(
                                     title = title.trim(),
@@ -1119,10 +1272,27 @@ private fun isValidEventTime(value: String): Boolean {
     return hour in 0..23 && minute in 0..59 && parts[0].length == 2 && parts[1].length == 2
 }
 
+private fun defaultEventTime(): String {
+    val now = Calendar.getInstance()
+    var hour = now.get(Calendar.HOUR_OF_DAY)
+    var minute = ((now.get(Calendar.MINUTE) + 14) / 15) * 15
+    if (minute == 60) {
+        minute = 0
+        hour = (hour + 1) % 24
+    }
+    return String.format(Locale.ROOT, "%02d:%02d", hour, minute)
+}
+
 private fun isValidEventUrl(value: String): Boolean =
     value.startsWith("https://") || value.startsWith("http://")
 
 private val reminderOptions = listOf<Int?>(null, 5, 15, 60, 1440, 10080)
+
+private val eventTimeOptions = (0..23).flatMap { hour ->
+    (0..45 step 15).map { minute ->
+        String.format(Locale.ROOT, "%02d:%02d", hour, minute)
+    }
+}
 
 private fun reminderLabelRes(minutes: Int?): Int = when (minutes) {
     5 -> R.string.custom_event_reminder_5
@@ -1400,13 +1570,15 @@ private fun CalendarEntryCard(
                         onReminderChanged = onReminderChanged,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    FullscreenNoteField(
-                        note = note,
-                        onNoteChanged = onNoteChanged,
-                        matches = matches,
-                        onMatchesChanged = onMatchesChanged,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                }
+                FullscreenNoteField(
+                    note = note,
+                    onNoteChanged = onNoteChanged,
+                    matches = matches,
+                    onMatchesChanged = onMatchesChanged,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (customEvent == null) {
                     TextButton(
                         onClick = onDetailsClick,
                         modifier = Modifier.align(Alignment.End)

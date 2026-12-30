@@ -14,6 +14,11 @@
     <string name="custom_event_name">Nom de l’évènement</string>
     <string name="custom_event_date">Jour</string>
     <string name="custom_event_time">Heure</string>
+    <string name="custom_event_time_not_specified">Sélectionner une heure</string>
+    <string name="custom_event_suggestions">Suggestions</string>
+    <string name="custom_event_no_suggestions">Aucune suggestion pour le moment</string>
+    <string name="custom_event_add_favorite">Ajouter aux favoris</string>
+    <string name="custom_event_remove_favorite">Retirer des favoris</string>
     <string name="custom_event_location">Lieu</string>
     <string name="custom_event_description">Informations complémentaires (facultatif)</string>
     <string name="custom_event_url">Page web (facultatif)</string>
@@ -81,7 +86,13 @@
     <string name="match_add">Ajouter un match</string>
     <string name="match_title">Match %1$d</string>
     <string name="match_opponent_name">Nom de l’adversaire</string>
+    <string name="match_opponent_first_name">Prénom de l’adversaire</string>
     <string name="match_opponent_ranking">Classement de l’adversaire</string>
+    <string name="match_favorite_opponent_select">Choisir un adversaire favori</string>
+    <string name="match_favorite_opponent_add">Enregistrer comme favori</string>
+    <string name="match_favorite_opponent_update">Mettre à jour le favori</string>
+    <string name="match_favorite_opponent_remove">Supprimer le favori</string>
+    <string name="match_search_fftt">Rechercher sur le site FFTT</string>
     <string name="match_format">Format du match</string>
     <string name="match_best_of_3">Au meilleur des 3 manches</string>
     <string name="match_best_of_5">Au meilleur des 5 manches</string>
