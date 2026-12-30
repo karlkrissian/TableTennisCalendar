@@ -10,8 +10,22 @@ L’application couvre des compétitions internationales, nationales, régionale
 - Catalogue pour parcourir les compétitions et choisir celles à suivre ou auxquelles participer.
 - Filtres par niveau, type de compétition, catégorie d’âge, catégorie de joueur, pays et département.
 - Détails des épreuves, liens vers les pages officielles et coefficient FFTT lorsqu’il est renseigné.
-- Notes de match et liens personnels enregistrés pour chaque événement.
+- Événements personnels avec heure, lieu, description, URL, rappels et ajout de matchs.
+- Suggestions et favoris pour les noms et lieux d’événements.
+- Notes de match avec scores par manche, résultat, photos et caractéristiques de la raquette adverse.
+- Profils d’adversaires favoris réutilisables et recherche rapide sur le site FFTT.
+- Résumé de saison et onglet dédié aux matchs enregistrés.
 - Préférences de club et accès au moteur de recherche officiel des clubs FFTT.
+
+## Captures d’écran
+
+| Calendrier | Compétitions |
+| --- | --- |
+| ![Calendrier](docs/screenshots/calendar.png) | ![Compétitions](docs/screenshots/competitions.png) |
+
+| Résumé des matchs | Préférences |
+| --- | --- |
+| ![Résumé des matchs](docs/screenshots/matches.png) | ![Préférences](docs/screenshots/preferences.png) |
 
 ## À propos des données
 
@@ -21,7 +35,7 @@ TableTennisCalendar est un projet indépendant et n’est pas une application of
 
 ## English
 
-**TableTennisCalendar** is an Android table tennis calendar app for finding competitions and tournaments in France. Browse events by month, filter by competition level, age category and department, and follow the dates that matter to you. The app includes international, national, regional and departmental events, with calendars for areas including Hauts-de-Seine and Paris. It also provides event details, official-source links where available, FFTT coefficients when listed, and personal match notes. The interface is available in French and English.
+**TableTennisCalendar** is an Android table tennis calendar app for finding competitions and tournaments in France. Browse events by month, filter by competition level, age category and department, and follow the dates that matter to you. The app also supports personal events, match scoring and notes, photos, reusable opponent profiles, season summaries and FFTT web lookups. The interface is available in French and English.
 
 Competition schedules are currently bundled with the app rather than updated in real time. Check with the organizer for the latest event details.
 
@@ -45,3 +59,5 @@ On Windows, use `gradlew.bat` instead of `./gradlew`.
 
 Package name: `com.example.tabletenniscalendar`  
 Application name: `TableTennisCalendar`
+
+Debug package name: `com.example.tabletenniscalendar.debug`
