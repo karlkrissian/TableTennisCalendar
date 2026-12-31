@@ -148,12 +148,38 @@ private fun MatchSummaryCard(item: MatchSummaryItem) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = item.match.opponentName.trim().ifBlank {
+            val displayedOpponent = if (item.match.isDoubles) {
+                stringResource(
+                    R.string.match_summary_doubles_opponents,
+                    listOf(
+                        item.match.opponentFirstName.trim(),
+                        item.match.opponentName.trim()
+                    )
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { stringResource(R.string.match_summary_unknown_opponent) },
+                    item.match.secondOpponentName.ifBlank {
+                        stringResource(R.string.match_summary_unknown_opponent)
+                    }
+                )
+            } else {
+                item.match.opponentName.trim().ifBlank {
                     stringResource(R.string.match_summary_unknown_opponent)
-                },
+                }
+            }
+            Text(
+                text = displayedOpponent,
                 style = MaterialTheme.typography.bodyLarge
             )
+            if (item.match.isDoubles && item.match.partnerName.isNotBlank()) {
+                Text(
+                    text = stringResource(
+                        R.string.match_summary_partner,
+                        item.match.partnerName
+                    ),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             val scores = item.match.scores.mapNotNull { score ->
                 if (score.player.isBlank() && score.opponent.isBlank()) {
                     null

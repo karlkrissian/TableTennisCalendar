@@ -15,6 +15,7 @@ L’application couvre des compétitions internationales, nationales, régionale
 - Notes de match avec scores par manche, résultat, photos et caractéristiques de la raquette adverse.
 - Profils d’adversaires favoris réutilisables et recherche rapide sur le site FFTT.
 - Résumé de saison et onglet dédié aux matchs enregistrés.
+- Calendrier 2026-2027 des épreuves corporatives d’Île-de-France.
 - Préférences de club et accès au moteur de recherche officiel des clubs FFTT.
 
 ## Captures d’écran
@@ -29,7 +30,7 @@ L’application couvre des compétitions internationales, nationales, régionale
 
 ## À propos des données
 
-Les calendriers sont actuellement intégrés à l’application et ne sont pas synchronisés en temps réel. Les références aux sources officielles, notamment la FFTT et les ligues ou comités départementaux, sont associées aux calendriers lorsqu’elles sont disponibles. Vérifiez les informations auprès de l’organisateur avant une compétition : les dates et détails peuvent changer.
+Les calendriers sont actuellement intégrés à l’application et ne sont pas synchronisés en temps réel. Les références aux sources officielles, notamment la FFTT, les ligues ou comités départementaux et la [Commission Corporative d’Île-de-France](http://idf.corpo.free.fr/Calcomp.pdf), sont associées aux calendriers lorsqu’elles sont disponibles. Vérifiez les informations auprès de l’organisateur avant une compétition : les dates et détails peuvent changer.
 
 TableTennisCalendar est un projet indépendant et n’est pas une application officielle de la FFTT.
 

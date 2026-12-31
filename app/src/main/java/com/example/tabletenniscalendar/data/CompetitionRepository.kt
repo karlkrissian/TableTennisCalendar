@@ -73,8 +73,12 @@ class FakeLeagueCompetitionRepository(
             result += buildIleDeFranceTournaments(countryCode)
         }
 
-        if (CompetitionType.CORPORATE in types && departmentCode == "92") {
-            result += buildCorporateCompetitions(countryCode)
+        if (
+            CompetitionType.CORPORATE in types &&
+            departmentCode != null &&
+            GeographyCatalog.isIleDeFranceDepartment(departmentCode)
+        ) {
+            result += buildCorporateCompetitions(countryCode, departmentCode)
         }
 
         if (CompetitionType.FRIENDLY in types) {
@@ -445,76 +449,220 @@ class FakeLeagueCompetitionRepository(
         )
     }
 
-    private fun buildCorporateCompetitions(countryCode: String): List<Competition> {
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-        val sessions = { prefix: String ->
-            listOf(
-                CompetitionSession(
-                    id = "${prefix}_j1",
-                    label = LocalizedText("Journée 1", "Matchday 1"),
-                    date = dayIn(next, 8),
-                    startTime = "19:30",
-                    location = "Gymnase départemental des Hauts-de-Seine"
-                ),
-                CompetitionSession(
-                    id = "${prefix}_j2",
-                    label = LocalizedText("Journée 2", "Matchday 2"),
-                    date = dayIn(next2, 12),
-                    startTime = "19:30",
-                    location = "Gymnase départemental des Hauts-de-Seine"
-                )
-            )
-        }
+    private fun buildCorporateCompetitions(
+        countryCode: String,
+        departmentCode: String
+    ): List<Competition> {
+        // Static season snapshot from the Commission Corporative calendar:
+        // http://idf.corpo.free.fr/Calcomp.pdf
+        val sourceUrl = "http://idf.corpo.free.fr/Calcomp.pdf"
+        val location = "Île-de-France (lieu à confirmer)"
+        val startTime = "À confirmer / TBC"
+
+        fun date(year: Int, month: Int, day: Int) = CalendarDate(year, month, day)
+
+        fun session(
+            competitionId: String,
+            round: String,
+            date: CalendarDate
+        ) = CompetitionSession(
+            id = "${competitionId}_$round",
+            label = LocalizedText(round.replace('_', ' '), round.replace('_', ' ')),
+            date = date,
+            startTime = startTime,
+            location = location
+        )
 
         fun competition(
             id: String,
             titleFr: String,
             titleEn: String,
+            formatFr: String,
+            formatEn: String,
             gender: CompetitionGender,
-            descriptionFr: String,
-            descriptionEn: String
+            isIndividual: Boolean,
+            sessions: List<CompetitionSession>,
+            ageCategories: Set<AgeCategory> = setOf(AgeCategory.ALL_AGES)
         ) = Competition(
             id = id,
             sport = Sport.TABLE_TENNIS,
             type = CompetitionType.CORPORATE,
-            ageCategories = setOf(AgeCategory.ALL_AGES),
+            ageCategories = ageCategories,
             countryCode = countryCode,
-            departmentCode = "92",
-            leagueName = "Corpo Tennis de Table des Hauts-de-Seine",
+            departmentCode = departmentCode,
+            leagueName = "Commission Corporative — Ligue Île-de-France",
             title = LocalizedText(titleFr, titleEn),
-            format = LocalizedText("Équipes • 2 journées", "Teams • 2 matchdays"),
-            level = LocalizedText("Corpo 92", "Hauts-de-Seine corporate league"),
-            description = LocalizedText(descriptionFr, descriptionEn),
-            isIndividual = false,
-            sessions = sessions(id),
-            gender = gender
+            format = LocalizedText(formatFr, formatEn),
+            level = LocalizedText("Corpo Île-de-France", "Île-de-France corporate"),
+            description = LocalizedText(
+                "Calendrier officiel des épreuves corporatives d'Île-de-France pour la saison 2026-2027.",
+                "Official Île-de-France corporate competition calendar for the 2026-2027 season."
+            ),
+            isIndividual = isIndividual,
+            sessions = sessions,
+            gender = gender,
+            officialUrl = sourceUrl
         )
+
+        val challengeLeclêt = "corpo_idf_challenge_leclet"
+        val threePlayers = "corpo_idf_three_players"
+        val sixPlayers = "corpo_idf_six_players"
+        val coupe = "corpo_idf_coupe_and"
+        val women = "corpo_idf_women"
+        val veterans = "corpo_idf_veterans"
+        val mixed = "corpo_idf_mixed"
 
         return listOf(
             competition(
-                id = "corpo_92_men",
-                titleFr = "Championnat Corpo 92 — Masculin",
-                titleEn = "Hauts-de-Seine Corporate League — Men",
-                gender = CompetitionGender.MEN,
-                descriptionFr = "Compétition corpo départementale réservée aux équipes masculines.",
-                descriptionEn = "Departmental corporate competition for men's teams."
-            ),
-            competition(
-                id = "corpo_92_women",
-                titleFr = "Championnat Corpo 92 — Féminin",
-                titleEn = "Hauts-de-Seine Corporate League — Women",
-                gender = CompetitionGender.WOMEN,
-                descriptionFr = "Compétition corpo départementale réservée aux équipes féminines.",
-                descriptionEn = "Departmental corporate competition for women's teams."
-            ),
-            competition(
-                id = "corpo_92_mixed",
-                titleFr = "Championnat Corpo 92 — Mixte",
-                titleEn = "Hauts-de-Seine Corporate League — Mixed",
+                id = challengeLeclêt,
+                titleFr = "Challenge LECLET",
+                titleEn = "LECLET Challenge",
+                formatFr = "Équipes • 6 journées",
+                formatEn = "Teams • 6 matchdays",
                 gender = CompetitionGender.MIXED,
-                descriptionFr = "Compétition corpo départementale ouverte aux équipes mixtes.",
-                descriptionEn = "Departmental corporate competition for mixed teams."
+                isIndividual = false,
+                sessions = listOf(
+                    session(challengeLeclêt, "J 1", date(2026, 11, 9)),
+                    session(challengeLeclêt, "J 2", date(2027, 1, 4)),
+                    session(challengeLeclêt, "J 3", date(2027, 2, 22)),
+                    session(challengeLeclêt, "J 4", date(2027, 3, 8)),
+                    session(challengeLeclêt, "J 5", date(2027, 4, 26)),
+                    session(challengeLeclêt, "J 6 (Finales)", date(2027, 6, 7))
+                )
+            ),
+            competition(
+                id = threePlayers,
+                titleFr = "Championnat à 3 joueurs",
+                titleEn = "Three-player Championship",
+                formatFr = "Équipes • 14 journées",
+                formatEn = "Teams • 14 matchdays",
+                gender = CompetitionGender.MIXED,
+                isIndividual = false,
+                sessions = listOf(
+                    session(threePlayers, "J 01", date(2026, 9, 23)),
+                    session(threePlayers, "J 02", date(2026, 9, 30)),
+                    session(threePlayers, "J 03", date(2026, 10, 14)),
+                    session(threePlayers, "J 04", date(2026, 11, 4)),
+                    session(threePlayers, "J 05", date(2026, 11, 18)),
+                    session(threePlayers, "J 06", date(2026, 12, 2)),
+                    session(threePlayers, "J 07", date(2026, 12, 16)),
+                    session(threePlayers, "J 08", date(2027, 1, 20)),
+                    session(threePlayers, "J 09", date(2027, 2, 3)),
+                    session(threePlayers, "J 10", date(2027, 3, 3)),
+                    session(threePlayers, "J 11", date(2027, 3, 17)),
+                    session(threePlayers, "J 12", date(2027, 3, 31)),
+                    session(threePlayers, "J 13", date(2027, 4, 21)),
+                    session(threePlayers, "J 14", date(2027, 5, 12))
+                )
+            ),
+            competition(
+                id = sixPlayers,
+                titleFr = "Championnat à 6 joueurs",
+                titleEn = "Six-player Championship",
+                formatFr = "Équipes • 14 journées",
+                formatEn = "Teams • 14 matchdays",
+                gender = CompetitionGender.MIXED,
+                isIndividual = false,
+                sessions = listOf(
+                    session(sixPlayers, "J 01", date(2026, 9, 22)),
+                    session(sixPlayers, "J 02", date(2026, 9, 29)),
+                    session(sixPlayers, "J 03", date(2026, 10, 13)),
+                    session(sixPlayers, "J 04", date(2026, 11, 3)),
+                    session(sixPlayers, "J 05", date(2026, 11, 17)),
+                    session(sixPlayers, "J 06", date(2026, 12, 1)),
+                    session(sixPlayers, "J 07", date(2026, 12, 15)),
+                    session(sixPlayers, "J 08", date(2027, 1, 19)),
+                    session(sixPlayers, "J 09", date(2027, 2, 2)),
+                    session(sixPlayers, "J 10", date(2027, 3, 2)),
+                    session(sixPlayers, "J 11", date(2027, 3, 16)),
+                    session(sixPlayers, "J 12", date(2027, 3, 30)),
+                    session(sixPlayers, "J 13", date(2027, 4, 20)),
+                    session(sixPlayers, "J 14", date(2027, 5, 11))
+                )
+            ),
+            competition(
+                id = coupe,
+                titleFr = "Coupe IdF Corpo AND",
+                titleEn = "Île-de-France Corpo AND Cup",
+                formatFr = "Équipes • 7 journées",
+                formatEn = "Teams • 7 matchdays",
+                gender = CompetitionGender.MIXED,
+                isIndividual = false,
+                sessions = listOf(
+                    session(coupe, "J 1 mardi", date(2026, 10, 20)),
+                    session(coupe, "J 1 mercredi", date(2026, 10, 21)),
+                    session(coupe, "J 2 mardi", date(2026, 11, 10)),
+                    session(coupe, "J 2 mercredi", date(2026, 11, 11)),
+                    session(coupe, "J 3 mardi", date(2027, 1, 5)),
+                    session(coupe, "J 3 mercredi", date(2027, 1, 6)),
+                    session(coupe, "J 4 mardi", date(2027, 3, 9)),
+                    session(coupe, "J 4 mercredi", date(2027, 3, 10)),
+                    session(coupe, "J 5 mardi", date(2027, 5, 18)),
+                    session(coupe, "J 5 mercredi", date(2027, 5, 19)),
+                    session(coupe, "J 6 mardi", date(2027, 6, 1)),
+                    session(coupe, "J 6 mercredi", date(2027, 6, 2)),
+                    session(coupe, "J 7 mardi", date(2027, 6, 15)),
+                    session(coupe, "J 7 mercredi", date(2027, 6, 16))
+                )
+            ),
+            competition(
+                id = women,
+                titleFr = "Individuels féminins",
+                titleEn = "Women's Individual Championship",
+                formatFr = "Individuel • 8 journées",
+                formatEn = "Individual • 8 rounds",
+                gender = CompetitionGender.WOMEN,
+                isIndividual = true,
+                sessions = listOf(
+                    session(women, "J 1", date(2026, 10, 8)),
+                    session(women, "J 2", date(2026, 11, 19)),
+                    session(women, "J 3", date(2026, 12, 10)),
+                    session(women, "J 4 (1/2 finales)", date(2026, 12, 17)),
+                    session(women, "J 5 (1/2 finales)", date(2027, 1, 14)),
+                    session(women, "J 6", date(2027, 1, 28)),
+                    session(women, "J 7", date(2027, 2, 25)),
+                    session(women, "J 8", date(2027, 3, 11))
+                )
+            ),
+            competition(
+                id = veterans,
+                titleFr = "Individuels vétérans, mixtes",
+                titleEn = "Veterans Mixed Individuals",
+                formatFr = "Individuel • 4 journées",
+                formatEn = "Individual • 4 rounds",
+                gender = CompetitionGender.MIXED,
+                isIndividual = true,
+                ageCategories = setOf(AgeCategory.VETERANS),
+                sessions = listOf(
+                    session(veterans, "J 1 lundi", date(2026, 10, 5)),
+                    session(veterans, "J 1 mardi", date(2026, 10, 6)),
+                    session(veterans, "J 2 lundi", date(2026, 12, 7)),
+                    session(veterans, "J 2 mardi", date(2026, 12, 8)),
+                    session(veterans, "J 3 lundi", date(2027, 1, 25)),
+                    session(veterans, "J 3 mardi", date(2027, 1, 26)),
+                    session(veterans, "J 4 lundi", date(2027, 4, 26)),
+                    session(veterans, "J 4 mardi", date(2027, 4, 27))
+                )
+            ),
+            competition(
+                id = mixed,
+                titleFr = "Individuels, mixtes",
+                titleEn = "Mixed Individuals",
+                formatFr = "Individuel • 4 journées et finales",
+                formatEn = "Individual • 4 rounds and finals",
+                gender = CompetitionGender.MIXED,
+                isIndividual = true,
+                sessions = listOf(
+                    session(mixed, "J 1 lundi", date(2026, 11, 23)),
+                    session(mixed, "J 1 mardi", date(2026, 11, 24)),
+                    session(mixed, "J 2 lundi", date(2027, 1, 11)),
+                    session(mixed, "J 2 mardi", date(2027, 1, 12)),
+                    session(mixed, "J 3 lundi", date(2027, 3, 22)),
+                    session(mixed, "J 3 mardi", date(2027, 3, 23)),
+                    session(mixed, "J 4 lundi", date(2027, 5, 3)),
+                    session(mixed, "J 4 mardi", date(2027, 5, 4)),
+                    session(mixed, "Finales", date(2027, 5, 24))
+                )
             )
         )
     }

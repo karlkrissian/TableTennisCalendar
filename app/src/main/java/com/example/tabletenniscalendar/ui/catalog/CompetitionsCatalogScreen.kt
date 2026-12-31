@@ -88,6 +88,7 @@ fun CompetitionsCatalogScreen(
     modifier: Modifier = Modifier
 ) {
     var activeFilter by remember { mutableStateOf(CatalogFilter.ALL) }
+    var listedTypeFilter by remember { mutableStateOf<CompetitionType?>(null) }
     var inspectedCompetitionId by remember { mutableStateOf<String?>(null) }
 
     val selectedCompetitions = remember(competitions, selection.selectedCompetitionIds) {
@@ -96,10 +97,23 @@ fun CompetitionsCatalogScreen(
     val selectedDatesCount = remember(selectedCompetitions) {
         selectedCompetitions.sumOf { it.sessions.size }
     }
-    val displayedCompetitions = remember(competitions, selection.selectedCompetitionIds, activeFilter) {
+    val typeFilteredCompetitions = remember(competitions, listedTypeFilter) {
+        listedTypeFilter?.let { type -> competitions.filter { it.type == type } } ?: competitions
+    }
+    val typeFilteredSelectedCompetitions = remember(
+        typeFilteredCompetitions,
+        selection.selectedCompetitionIds
+    ) {
+        typeFilteredCompetitions.filter { it.id in selection.selectedCompetitionIds }
+    }
+    val displayedCompetitions = remember(
+        typeFilteredCompetitions,
+        typeFilteredSelectedCompetitions,
+        activeFilter
+    ) {
         when (activeFilter) {
-            CatalogFilter.ALL -> competitions
-            CatalogFilter.SELECTED -> selectedCompetitions
+            CatalogFilter.ALL -> typeFilteredCompetitions
+            CatalogFilter.SELECTED -> typeFilteredSelectedCompetitions
         }
     }
     val inspectedCompetition = remember(competitions, inspectedCompetitionId) {
@@ -204,26 +218,56 @@ fun CompetitionsCatalogScreen(
             }
 
             item(key = "filter_row") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = activeFilter == CatalogFilter.ALL,
-                        onClick = { activeFilter = CatalogFilter.ALL },
-                        label = {
-                            Text(text = "${stringResource(R.string.filter_all)} (${competitions.size})")
-                        }
-                    )
-                    FilterChip(
-                        selected = activeFilter == CatalogFilter.SELECTED,
-                        onClick = { activeFilter = CatalogFilter.SELECTED },
-                        label = {
-                            Text(
-                                text = "${stringResource(R.string.filter_selected)} (${selectedCompetitions.size})"
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = activeFilter == CatalogFilter.ALL,
+                            onClick = { activeFilter = CatalogFilter.ALL },
+                            label = {
+                                Text(
+                                    text = "${stringResource(R.string.filter_all)} (${typeFilteredCompetitions.size})"
+                                )
+                            }
+                        )
+                        FilterChip(
+                            selected = activeFilter == CatalogFilter.SELECTED,
+                            onClick = { activeFilter = CatalogFilter.SELECTED },
+                            label = {
+                                Text(
+                                    text = "${stringResource(R.string.filter_selected)} " +
+                                        "(${typeFilteredSelectedCompetitions.size})"
+                                )
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.catalog_type_filter),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FilterChip(
+                            selected = listedTypeFilter == null,
+                            onClick = { listedTypeFilter = null },
+                            label = { Text(text = stringResource(R.string.filter_all_types)) }
+                        )
+                        CompetitionType.entries.forEach { type ->
+                            FilterChip(
+                                selected = listedTypeFilter == type,
+                                onClick = { listedTypeFilter = type },
+                                label = { Text(text = stringResource(type.labelRes)) }
                             )
                         }
-                    )
+                    }
                 }
             }
 

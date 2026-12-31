@@ -1,7 +1,9 @@
 package com.example.tabletenniscalendar.ui.calendar
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -872,7 +874,8 @@ private fun SuggestionField(
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
     isFavorite: Boolean,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onOpenMap: (() -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
@@ -913,6 +916,14 @@ private fun SuggestionField(
                             )
                         }
                     }
+                    if (onOpenMap != null) {
+                        OutlinedButton(
+                            onClick = onOpenMap,
+                            enabled = value.trim().isNotBlank()
+                        ) {
+                            Text(text = stringResource(R.string.custom_event_open_map))
+                        }
+                    }
                 }
             }
         }
@@ -932,6 +943,27 @@ private fun SuggestionField(
                 )
             }
         }
+    }
+}
+
+private fun openLocationInMaps(context: android.content.Context, location: String) {
+    val mapUri = Uri.Builder()
+        .scheme("https")
+        .authority("www.google.com")
+        .path("/maps/search/")
+        .appendQueryParameter("api", "1")
+        .appendQueryParameter("query", location.trim())
+        .build()
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, mapUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            context.getString(R.string.custom_event_map_unavailable),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }
 
@@ -1115,6 +1147,9 @@ private fun CustomCalendarEventDialog(
                             favoriteLocations =
                                 CustomEventSuggestionsPreferences.favoriteLocations(context)
                         }
+                    },
+                    onOpenMap = {
+                        openLocationInMaps(context, location)
                     }
                 )
                 OutlinedTextField(

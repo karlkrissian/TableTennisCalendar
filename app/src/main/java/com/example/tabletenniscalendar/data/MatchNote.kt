@@ -54,11 +54,25 @@ data class GameScore(
     val opponent: String = ""
 )
 
+data class MatchPlayerDetails(
+    val ranking: String = "",
+    val racketType: String = "",
+    val forehandRubber: RubberSpecification = RubberSpecification(),
+    val backhandRubber: RubberSpecification = RubberSpecification(),
+    val handedness: OpponentHandedness? = null,
+    val grip: RacketGrip? = null
+)
+
 data class MatchNote(
     val id: String = UUID.randomUUID().toString(),
+    val isDoubles: Boolean = false,
+    val partnerName: String = "",
+    val partnerDetails: MatchPlayerDetails = MatchPlayerDetails(),
     val opponentProfileId: String? = null,
     val opponentName: String = "",
     val opponentFirstName: String = "",
+    val secondOpponentName: String = "",
+    val secondOpponentDetails: MatchPlayerDetails = MatchPlayerDetails(),
     val opponentRanking: String = "",
     val format: MatchFormat = MatchFormat.BEST_OF_3,
     val scores: List<GameScore> = List(format.gamesCount) { GameScore() },

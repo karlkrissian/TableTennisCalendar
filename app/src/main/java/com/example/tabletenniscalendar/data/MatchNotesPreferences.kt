@@ -46,9 +46,14 @@ object MatchNotesPreferences {
     private fun MatchNote.toJson(): JSONObject =
         JSONObject()
             .put("id", id)
+            .put("isDoubles", isDoubles)
+            .put("partnerName", partnerName)
+            .put("partnerDetails", partnerDetails.toJson())
             .put("opponentProfileId", opponentProfileId)
             .put("opponentName", opponentName)
             .put("opponentFirstName", opponentFirstName)
+            .put("secondOpponentName", secondOpponentName)
+            .put("secondOpponentDetails", secondOpponentDetails.toJson())
             .put("opponentRanking", opponentRanking)
             .put("gamesCount", format.gamesCount)
             .put("racketType", racketType)
@@ -79,10 +84,17 @@ object MatchNotesPreferences {
         }
         return MatchNote(
             id = optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+            isDoubles = optBoolean("isDoubles", false),
+            partnerName = optString("partnerName"),
+            partnerDetails = optJSONObject("partnerDetails")?.toMatchPlayerDetails()
+                ?: MatchPlayerDetails(),
             opponentProfileId = optString("opponentProfileId")
                 .takeIf { it.isNotBlank() },
             opponentName = optString("opponentName"),
             opponentFirstName = optString("opponentFirstName"),
+            secondOpponentName = optString("secondOpponentName"),
+            secondOpponentDetails = optJSONObject("secondOpponentDetails")?.toMatchPlayerDetails()
+                ?: MatchPlayerDetails(),
             opponentRanking = optString("opponentRanking"),
             format = format,
             scores = scores,
@@ -105,6 +117,31 @@ object MatchNotesPreferences {
                 ?.let { runCatching { RacketGrip.valueOf(it) }.getOrNull() }
         )
     }
+
+    private fun MatchPlayerDetails.toJson(): JSONObject =
+        JSONObject()
+            .put("ranking", ranking)
+            .put("racketType", racketType)
+            .put("forehandRubber", forehandRubber.toJson())
+            .put("backhandRubber", backhandRubber.toJson())
+            .put("handedness", handedness?.name)
+            .put("grip", grip?.name)
+
+    private fun JSONObject.toMatchPlayerDetails(): MatchPlayerDetails =
+        MatchPlayerDetails(
+            ranking = optString("ranking"),
+            racketType = optString("racketType"),
+            forehandRubber = optJSONObject("forehandRubber")?.toRubberSpecification()
+                ?: RubberSpecification(),
+            backhandRubber = optJSONObject("backhandRubber")?.toRubberSpecification()
+                ?: RubberSpecification(),
+            handedness = optString("handedness")
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { OpponentHandedness.valueOf(it) }.getOrNull() },
+            grip = optString("grip")
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { RacketGrip.valueOf(it) }.getOrNull() }
+        )
 
     private fun RubberSpecification.toJson(): JSONObject =
         JSONObject()

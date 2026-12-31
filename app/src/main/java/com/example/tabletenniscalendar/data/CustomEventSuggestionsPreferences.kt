@@ -30,6 +30,18 @@ object CustomEventSuggestionsPreferences {
     fun toggleFavoriteLocation(context: Context, value: String) =
         toggle(context, FAVORITE_LOCATIONS_KEY, value)
 
+    fun updateFavoriteTitle(context: Context, current: String, replacement: String): List<String> =
+        updateFavorite(context, FAVORITE_TITLES_KEY, current, replacement)
+
+    fun updateFavoriteLocation(context: Context, current: String, replacement: String): List<String> =
+        updateFavorite(context, FAVORITE_LOCATIONS_KEY, current, replacement)
+
+    fun removeFavoriteTitle(context: Context, value: String): List<String> =
+        removeFavorite(context, FAVORITE_TITLES_KEY, value)
+
+    fun removeFavoriteLocation(context: Context, value: String): List<String> =
+        removeFavorite(context, FAVORITE_LOCATIONS_KEY, value)
+
     fun record(context: Context, title: String, location: String) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         preferences.edit {
@@ -54,6 +66,24 @@ object CustomEventSuggestionsPreferences {
             putString(key, JSONArray(values.sorted()).toString())
         }
     }
+
+    private fun updateFavorite(
+        context: Context,
+        key: String,
+        current: String,
+        replacement: String
+    ): List<String> {
+        val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val values = read(preferences, key, null).toMutableList()
+        values.remove(current)
+        replacement.trim().takeIf { it.isNotBlank() }?.let { values.add(it) }
+        val updated = values.distinct().sorted()
+        preferences.edit { putString(key, JSONArray(updated).toString()) }
+        return updated
+    }
+
+    private fun removeFavorite(context: Context, key: String, value: String): List<String> =
+        updateFavorite(context, key, value, "")
 
     private fun updatedRecent(values: List<String>): List<String> =
         values.distinct().take(MAX_RECENT_ITEMS)
