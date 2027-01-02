@@ -10,7 +10,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.tabletenniscalendar"
+        applicationId = "com.devsmart.tabletenniscalendar"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
