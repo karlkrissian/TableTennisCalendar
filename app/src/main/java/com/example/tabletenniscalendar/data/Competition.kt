@@ -79,23 +79,26 @@ enum class AgeCategory(@param:StringRes val labelRes: Int) {
 data class CompetitionSession(
     val id: String,
     val label: LocalizedText,
-    val date: CalendarDate,
+    val date: CalendarDate?,
     val endDate: CalendarDate? = null,
     val startTime: String,
     val location: String
 ) {
     fun occursOn(targetDate: CalendarDate): Boolean {
+        val date = date ?: return false
         val lastDate = endDate ?: date
         return targetDate >= date && targetDate <= lastDate
     }
 
     fun occursIn(yearMonth: CalendarYearMonth): Boolean {
+        val date = date ?: return false
         val startYm = date.yearMonth
         val endYm = (endDate ?: date).yearMonth
         return yearMonth >= startYm && yearMonth <= endYm
     }
 
-    fun formattedDateRange(locale: Locale = AppLanguage.DEFAULT.locale): String {
+    fun formattedDateRange(locale: Locale = AppLanguage.DEFAULT.locale): String? {
+        val date = date ?: return null
         val last = endDate
         return if (last != null && last != date) {
             "${date.formatShort(locale)} - ${last.formatShort(locale)}"
@@ -124,10 +127,22 @@ data class Competition(
     val isIndividual: Boolean,
     val sessions: List<CompetitionSession>,
     val gender: CompetitionGender = CompetitionGender.MIXED,
-    val officialUrl: String? = null
+    val officialUrl: String? = null,
+    val sourceUrl: String? = null,
+    val additionalTypes: Set<CompetitionType> = emptySet()
 ) {
+    fun matchesType(selected: CompetitionType): Boolean =
+        type == selected || selected in additionalTypes
+
+    fun isVisibleInCatalog(): Boolean = when (type) {
+        CompetitionType.CLUB_NATIONAL, CompetitionType.ILE_DE_FRANCE, CompetitionType.FRIENDLY ->
+            sessions.any { it.date != null }
+        else -> true
+    }
+
     fun sortedSessions(): List<CompetitionSession> =
-        sessions.sortedWith(compareBy<CompetitionSession> { it.date }.thenBy { it.startTime })
+        sessions.sortedWith(compareBy<CompetitionSession> { it.date == null }
+            .thenBy { it.date }.thenBy { it.startTime })
 
     fun matchesAgeCategory(selected: AgeCategory): Boolean =
         selected == AgeCategory.ALL_AGES ||
@@ -146,4 +161,8 @@ data class Competition(
 data class CalendarEntry(
     val competition: Competition,
     val session: CompetitionSession
-)
+) {
+    val date: CalendarDate = requireNotNull(session.date) {
+        "Calendar entries require a known date"
+    }
+}

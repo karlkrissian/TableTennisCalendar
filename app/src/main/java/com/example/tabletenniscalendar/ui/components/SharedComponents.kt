@@ -1,6 +1,7 @@
 package com.example.tabletenniscalendar.ui.components
 
 import android.graphics.BitmapFactory
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -14,6 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -74,7 +80,9 @@ import com.example.tabletenniscalendar.data.GeographyCatalog
 import com.example.tabletenniscalendar.data.GameScore
 import com.example.tabletenniscalendar.data.MatchFormat
 import com.example.tabletenniscalendar.data.MatchNote
+import com.example.tabletenniscalendar.data.MatchPlayer
 import com.example.tabletenniscalendar.data.MatchPlayerDetails
+import com.example.tabletenniscalendar.data.MatchPlayerRole
 import com.example.tabletenniscalendar.data.MatchPhotoStorage
 import com.example.tabletenniscalendar.data.OpponentProfile
 import com.example.tabletenniscalendar.data.OpponentProfilesPreferences
@@ -82,8 +90,9 @@ import com.example.tabletenniscalendar.data.OpponentHandedness
 import com.example.tabletenniscalendar.data.RacketGrip
 import com.example.tabletenniscalendar.data.RubberSpecification
 import com.example.tabletenniscalendar.data.RubberType
-import com.example.tabletenniscalendar.data.applyTo
-import com.example.tabletenniscalendar.data.toOpponentProfile
+import com.example.tabletenniscalendar.data.player
+import com.example.tabletenniscalendar.data.toMatchPlayer
+import com.example.tabletenniscalendar.data.withPlayer
 import java.io.File
 import java.util.UUID
 
@@ -293,10 +302,40 @@ fun CompetitionDetailSheetContent(
             }
         }
 
+        competition.sourceUrl?.let { sourceUrl ->
+            val context = LocalContext.current
+            TextButton(
+                onClick = {
+                    try {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, R.string.competition_source_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            ) {
+                Text(text = stringResource(R.string.action_open_source))
+            }
+        }
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+        if (sessions.any { it.date == null }) {
+            Text(
+                text = stringResource(R.string.competition_unknown_dates_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         Text(
-            text = stringResource(R.string.detail_dates, sessions.size),
+            text = stringResource(
+                if (sessions.any { it.date == null }) R.string.detail_sessions
+                else R.string.detail_dates,
+                sessions.size
+            ),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
@@ -306,7 +345,8 @@ fun CompetitionDetailSheetContent(
                 SessionDetailRow(
                     session = session,
                     language = language,
-                    formattedDate = session.formattedDateRange(locale),
+                    formattedDate = session.formattedDateRange(locale)
+                        ?: stringResource(R.string.competition_date_unknown),
                     note = eventNotes[session.id].orEmpty(),
                     onNoteChanged = { note -> onEventNoteChanged(session.id, note) },
                     links = eventLinks[session.id].orEmpty(),
@@ -409,29 +449,34 @@ private fun SessionDetailRow(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "$formattedDate • ${session.startTime}",
+                    text = if (session.date == null) formattedDate
+                        else "$formattedDate • " + session.startTime.ifBlank {
+                            stringResource(R.string.competition_time_unknown)
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_location_on),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = session.location,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (session.date != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_location_on),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = session.location,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             FullscreenNoteField(
                 note = note,
@@ -600,12 +645,12 @@ private fun matchSummaryText(matches: List<MatchNote>): String {
                         .filter { it.isNotBlank() }
                         .joinToString(" ")
                         .ifBlank { stringResource(R.string.match_summary_unknown_opponent) },
-                    match.secondOpponentName.ifBlank {
+                    match.player(MatchPlayerRole.SECOND_OPPONENT).displayName().ifBlank {
                         stringResource(R.string.match_summary_unknown_opponent)
                     }
                 )
             } else {
-                match.opponentName.trim().ifBlank {
+                match.player(MatchPlayerRole.OPPONENT).displayName().ifBlank {
                     stringResource(R.string.match_summary_unknown_opponent)
                 }
             }
@@ -616,9 +661,10 @@ private fun matchSummaryText(matches: List<MatchNote>): String {
                 "$opponentLabel (${stringResource(R.string.match_summary_ranking, ranking)})"
             }
             append(stringResource(R.string.match_summary_match, index + 1, rankedOpponentLabel))
-            if (match.isDoubles && match.partnerName.isNotBlank()) {
+            val partnerName = match.player(MatchPlayerRole.PARTNER).displayName()
+            if (match.isDoubles && partnerName.isNotBlank()) {
                 append("\n")
-                append(stringResource(R.string.match_summary_partner, match.partnerName))
+                append(stringResource(R.string.match_summary_partner, partnerName))
             }
 
             val scores = match.scores
@@ -716,6 +762,8 @@ private fun MatchNotesEditor(
     modifier: Modifier = Modifier
 ) {
     var expandedMatchId by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var opponentProfiles by remember { mutableStateOf(OpponentProfilesPreferences.load(context)) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -734,6 +782,8 @@ private fun MatchNotesEditor(
                 MatchNoteEditor(
                     index = index,
                     match = match,
+                    profiles = opponentProfiles,
+                    onProfilesChanged = { opponentProfiles = it },
                     expanded = expandedMatchId == match.id,
                     onToggleExpanded = {
                         expandedMatchId = if (expandedMatchId == match.id) null else match.id
@@ -765,21 +815,16 @@ private fun MatchNotesEditor(
 private fun MatchNoteEditor(
     index: Int,
     match: MatchNote,
+    profiles: List<OpponentProfile>,
+    onProfilesChanged: (List<OpponentProfile>) -> Unit,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     onChanged: (MatchNote) -> Unit,
     onRemove: () -> Unit
 ) {
     var formatExpanded by remember { mutableStateOf(false) }
-    var handednessExpanded by remember { mutableStateOf(false) }
-    var gripExpanded by remember { mutableStateOf(false) }
     var photosExpanded by remember { mutableStateOf(false) }
-    var equipmentExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    var opponentProfiles by remember {
-        mutableStateOf(OpponentProfilesPreferences.load(context))
-    }
-    var opponentProfileMenuOpen by remember { mutableStateOf(false) }
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris ->
@@ -853,8 +898,9 @@ private fun MatchNoteEditor(
                         .filter { it.isNotBlank() }
                         .joinToString(" ")
                         .ifBlank { stringResource(R.string.match_summary_unknown_opponent) }
-                    val names = if (match.isDoubles && match.secondOpponentName.isNotBlank()) {
-                        stringResource(R.string.match_summary_doubles_opponents, opponent, match.secondOpponentName)
+                    val secondOpponent = match.player(MatchPlayerRole.SECOND_OPPONENT).displayName()
+                    val names = if (match.isDoubles && secondOpponent.isNotBlank()) {
+                        stringResource(R.string.match_summary_doubles_opponents, opponent, secondOpponent)
                     } else {
                         opponent
                     }
@@ -901,145 +947,40 @@ private fun MatchNoteEditor(
                         label = { Text(text = stringResource(R.string.match_type_doubles)) }
                     )
                 }
-                if (opponentProfiles.isNotEmpty()) {
-                    Box {
-                        OutlinedButton(
-                            onClick = { opponentProfileMenuOpen = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = stringResource(R.string.match_favorite_opponent_select))
-                        }
-                        DropdownMenu(
-                            expanded = opponentProfileMenuOpen,
-                            onDismissRequest = { opponentProfileMenuOpen = false }
-                        ) {
-                            opponentProfiles.forEach { profile ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = profile.name +
-                                                profile.firstName.takeIf { it.isNotBlank() }
-                                                    ?.let { " $it" }.orEmpty() +
-                                                profile.ranking.takeIf { it.isNotBlank() }
-                                                    ?.let { " ($it)" }.orEmpty()
-                                        )
-                                    },
-                                    onClick = {
-                                        opponentProfileMenuOpen = false
-                                        onChanged(profile.applyTo(match))
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-                if (match.opponentName.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = {
-                                val profile = match.toOpponentProfile()
-                                opponentProfiles =
-                                    OpponentProfilesPreferences.upsert(context, profile)
-                                onChanged(match.copy(opponentProfileId = profile.id))
-                            }
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (match.opponentProfileId == null) {
-                                        R.string.match_favorite_opponent_add
-                                    } else {
-                                        R.string.match_favorite_opponent_update
-                                    }
-                                )
-                            )
-                        }
-                        match.opponentProfileId?.let { profileId ->
-                            TextButton(
-                                onClick = {
-                                    opponentProfiles =
-                                        OpponentProfilesPreferences.remove(context, profileId)
-                                    onChanged(match.copy(opponentProfileId = null))
-                                }
-                            ) {
-                                Text(text = stringResource(R.string.match_favorite_opponent_remove))
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = match.opponentName,
-                    onValueChange = { onChanged(match.copy(opponentName = it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text(
-                            text = stringResource(
-                                if (match.isDoubles) {
-                                    R.string.match_first_opponent_name
-                                } else {
-                                    R.string.match_opponent_name
-                                }
-                            )
-                        )
-                    },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = match.opponentFirstName,
-                    onValueChange = { onChanged(match.copy(opponentFirstName = it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(text = stringResource(R.string.match_opponent_first_name)) },
-                    singleLine = true
-                )
                 if (match.isDoubles) {
-                    OutlinedTextField(
-                        value = match.secondOpponentName,
-                        onValueChange = { onChanged(match.copy(secondOpponentName = it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(text = stringResource(R.string.match_second_opponent_name)) },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = match.partnerName,
-                        onValueChange = { onChanged(match.copy(partnerName = it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(text = stringResource(R.string.match_partner_name)) },
-                        singleLine = true
-                    )
-                }
-                if (match.opponentName.isNotBlank() || match.opponentFirstName.isNotBlank()) {
-                    TextButton(
-                        onClick = {
-                            val searchUri = Uri.Builder()
-                                .scheme("https")
-                                .authority("malicence.fftt.com")
-                                .path("/consultation/classements/national")
-                                .appendQueryParameter("name", match.opponentName.trim())
-                                .appendQueryParameter("firstName", match.opponentFirstName.trim())
-                                .build()
-                            context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
-                        },
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Text(text = stringResource(R.string.match_search_fftt))
+                    key(MatchPlayerRole.PARTNER) {
+                        MatchPlayerEditor(
+                            title = stringResource(R.string.match_player_partner),
+                            player = match.player(MatchPlayerRole.PARTNER),
+                            profiles = profiles,
+                            onProfilesChanged = onProfilesChanged,
+                            onChanged = { onChanged(match.withPlayer(MatchPlayerRole.PARTNER, it)) }
+                        )
                     }
                 }
-                OutlinedTextField(
-                    value = match.opponentRanking,
-                    onValueChange = { onChanged(match.copy(opponentRanking = it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text(
-                            text = stringResource(
-                                if (match.isDoubles) R.string.match_first_opponent_ranking
-                                else R.string.match_opponent_ranking
-                            )
+                key(MatchPlayerRole.OPPONENT) {
+                    MatchPlayerEditor(
+                        title = stringResource(
+                            if (match.isDoubles) R.string.match_player_first_opponent
+                            else R.string.match_player_opponent
+                        ),
+                        player = match.player(MatchPlayerRole.OPPONENT),
+                        profiles = profiles,
+                        onProfilesChanged = onProfilesChanged,
+                        onChanged = { onChanged(match.withPlayer(MatchPlayerRole.OPPONENT, it)) }
+                    )
+                }
+                if (match.isDoubles) {
+                    key(MatchPlayerRole.SECOND_OPPONENT) {
+                        MatchPlayerEditor(
+                            title = stringResource(R.string.match_player_second_opponent),
+                            player = match.player(MatchPlayerRole.SECOND_OPPONENT),
+                            profiles = profiles,
+                            onProfilesChanged = onProfilesChanged,
+                            onChanged = { onChanged(match.withPlayer(MatchPlayerRole.SECOND_OPPONENT, it)) }
                         )
-                    },
-                    singleLine = true
-                )
+                    }
+                }
                 Box {
                     OutlinedButton(
                         onClick = { formatExpanded = true },
@@ -1256,134 +1197,210 @@ private fun MatchNoteEditor(
                         }
                     )
                 }
-                OutlinedButton(
-                    onClick = { equipmentExpanded = !equipmentExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    val hasEquipmentDetails = match.racketType.isNotBlank() ||
-                        match.rubberType.isNotBlank() ||
-                        match.forehandRubber != RubberSpecification() ||
-                        match.backhandRubber != RubberSpecification() ||
-                        match.handedness != null || match.grip != null
-                    Text(
-                        text = stringResource(
-                            if (match.isDoubles) R.string.match_first_opponent_equipment
-                            else R.string.match_equipment_section
-                        ) +
-                            (if (hasEquipmentDetails) " •" else "") +
-                            if (equipmentExpanded) " ▴" else " ▾"
-                    )
-                }
-                if (equipmentExpanded) {
-                    OutlinedTextField(
-                        value = match.racketType,
-                        onValueChange = { onChanged(match.copy(racketType = it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(text = stringResource(R.string.match_racket_type)) },
-                        singleLine = true
-                    )
-                    RubberSpecificationEditor(
-                        label = stringResource(R.string.match_forehand),
-                        specification = match.forehandRubber,
-                        onChanged = { onChanged(match.copy(forehandRubber = it)) }
-                    )
-                    RubberSpecificationEditor(
-                        label = stringResource(R.string.match_backhand),
-                        specification = match.backhandRubber,
-                        onChanged = { onChanged(match.copy(backhandRubber = it)) }
-                    )
-                    Box {
-                        OutlinedButton(
-                            onClick = { handednessExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = stringResource(R.string.match_handedness) + ": " +
-                                    (match.handedness?.let { stringResource(it.labelRes) } ?: "—")
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = handednessExpanded,
-                            onDismissRequest = { handednessExpanded = false }
-                        ) {
-                            OpponentHandedness.entries.forEach { handedness ->
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(handedness.labelRes)) },
-                                    onClick = {
-                                        handednessExpanded = false
-                                        onChanged(match.copy(handedness = handedness))
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    Box {
-                        OutlinedButton(
-                            onClick = { gripExpanded = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = stringResource(R.string.match_grip) + ": " +
-                                    (match.grip?.let { stringResource(it.labelRes) } ?: "—")
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = gripExpanded,
-                            onDismissRequest = { gripExpanded = false }
-                        ) {
-                            RacketGrip.entries.forEach { grip ->
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(grip.labelRes)) },
-                                    onClick = {
-                                        gripExpanded = false
-                                        onChanged(match.copy(grip = grip))
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-                if (match.isDoubles) {
-                    MatchPlayerDetailsEditor(
-                        title = stringResource(R.string.match_second_opponent_details),
-                        details = match.secondOpponentDetails,
-                        onChanged = { onChanged(match.copy(secondOpponentDetails = it)) }
-                    )
-                    MatchPlayerDetailsEditor(
-                        title = stringResource(R.string.match_partner_details),
-                        details = match.partnerDetails,
-                        onChanged = { onChanged(match.copy(partnerDetails = it)) }
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun MatchPlayerDetailsEditor(
+private fun MatchPlayerEditor(
     title: String,
+    player: MatchPlayer,
+    profiles: List<OpponentProfile>,
+    onProfilesChanged: (List<OpponentProfile>) -> Unit,
+    onChanged: (MatchPlayer) -> Unit
+) {
+    val context = LocalContext.current
+    var favoritesExpanded by remember { mutableStateOf(false) }
+    var detailsExpanded by remember { mutableStateOf(false) }
+    val savedProfile = profiles.firstOrNull { it.id == player.profileId }
+    val favoriteAction = stringResource(R.string.match_player_favorites)
+    val detailsAction = stringResource(R.string.match_player_details)
+    val nameLabel = stringResource(R.string.match_player_last_name)
+    val firstNameLabel = stringResource(R.string.match_player_first_name)
+    val nameHint = stringResource(R.string.match_player_last_name_short)
+    val firstNameHint = stringResource(R.string.match_player_first_name_short)
+    val rankingLabel = stringResource(R.string.match_player_ranking)
+    val rankingHint = stringResource(R.string.match_player_ranking_short)
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Box {
+                TextButton(
+                    onClick = { favoritesExpanded = true },
+                    modifier = Modifier.semantics { contentDescription = "$favoriteAction : $title" }
+                ) {
+                    Text(favoriteAction + if (savedProfile != null) " •" else "")
+                }
+                DropdownMenu(
+                    expanded = favoritesExpanded,
+                    onDismissRequest = { favoritesExpanded = false }
+                ) {
+                    profiles.forEach { profile ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    profile.toMatchPlayer().displayName()
+                                        .ifBlank { stringResource(R.string.setup_favorite_player_unknown) } +
+                                        profile.ranking.takeIf { it.isNotBlank() }
+                                            ?.let { " ($it)" }.orEmpty()
+                                )
+                            },
+                            onClick = {
+                                favoritesExpanded = false
+                                onChanged(profile.toMatchPlayer())
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (savedProfile == null) R.string.match_favorite_opponent_add
+                                    else R.string.match_favorite_opponent_update
+                                )
+                            )
+                        },
+                        enabled = player.name.isNotBlank() || player.firstName.isNotBlank(),
+                        onClick = {
+                            favoritesExpanded = false
+                            val profile = player.toProfile()
+                            onProfilesChanged(OpponentProfilesPreferences.upsert(context, profile))
+                            onChanged(player.copy(profileId = profile.id))
+                        }
+                    )
+                    if (savedProfile != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.match_favorite_opponent_remove)) },
+                            onClick = {
+                                favoritesExpanded = false
+                                onProfilesChanged(OpponentProfilesPreferences.remove(context, savedProfile.id))
+                                onChanged(player.copy(profileId = null))
+                            }
+                        )
+                    }
+                }
+            }
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                modifier = Modifier.semantics { contentDescription = "$detailsAction : $title" }
+            ) {
+                val hasDetails = player.details.copy(ranking = "") != MatchPlayerDetails()
+                Text(detailsAction + (if (hasDetails) " •" else "") + if (detailsExpanded) " ▴" else " ▾")
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MatchPlayerTextField(
+                value = player.name,
+                onValueChange = { onChanged(player.copy(name = it)) },
+                hint = nameHint,
+                description = "$title : $nameLabel",
+                modifier = Modifier.weight(1f)
+            )
+            MatchPlayerTextField(
+                value = player.firstName,
+                onValueChange = { onChanged(player.copy(firstName = it)) },
+                hint = firstNameHint,
+                description = "$title : $firstNameLabel",
+                modifier = Modifier.weight(1f)
+            )
+            MatchPlayerTextField(
+                value = player.details.ranking,
+                onValueChange = { onChanged(player.copy(details = player.details.copy(ranking = it))) },
+                hint = rankingHint,
+                description = "$title : $rankingLabel",
+                modifier = Modifier.weight(0.65f)
+            )
+        }
+        if (detailsExpanded) {
+            if (player.name.isNotBlank() || player.firstName.isNotBlank()) {
+                TextButton(
+                    onClick = {
+                        val searchUri = Uri.Builder()
+                            .scheme("https")
+                            .authority("malicence.fftt.com")
+                            .path("/consultation/classements/national")
+                            .appendQueryParameter("name", player.name.trim())
+                            .appendQueryParameter("firstName", player.firstName.trim())
+                            .build()
+                        context.startActivity(Intent(Intent.ACTION_VIEW, searchUri))
+                    }
+                ) {
+                    Text(stringResource(R.string.match_search_fftt))
+                }
+            }
+            MatchPlayerDetailsEditor(
+                details = player.details,
+                onChanged = { onChanged(player.copy(details = it)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MatchPlayerTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    description: String,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        modifier = modifier
+            .height(48.dp)
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                RoundedCornerShape(4.dp)
+            )
+            .padding(horizontal = 8.dp)
+            .semantics { contentDescription = description },
+        decorationBox = { innerTextField ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip
+                    )
+                }
+                innerTextField()
+            }
+        }
+    )
+}
+
+@Composable
+private fun MatchPlayerDetailsEditor(
     details: MatchPlayerDetails,
     onChanged: (MatchPlayerDetails) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var handednessExpanded by remember { mutableStateOf(false) }
     var gripExpanded by remember { mutableStateOf(false) }
-    OutlinedButton(
-        onClick = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(title + (if (details != MatchPlayerDetails()) " •" else "") +
-            if (expanded) " ▴" else " ▾")
-    }
-    if (expanded) {
-        OutlinedTextField(
-            value = details.ranking,
-            onValueChange = { onChanged(details.copy(ranking = it)) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.match_player_ranking)) },
-            singleLine = true
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = details.racketType,
             onValueChange = { onChanged(details.copy(racketType = it)) },

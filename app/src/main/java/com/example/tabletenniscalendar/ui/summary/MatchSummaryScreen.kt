@@ -26,6 +26,8 @@ import com.example.tabletenniscalendar.data.AppLanguage
 import com.example.tabletenniscalendar.data.CalendarDate
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.MatchNote
+import com.example.tabletenniscalendar.data.MatchPlayerRole
+import com.example.tabletenniscalendar.data.player
 
 @Composable
 fun MatchSummaryScreen(
@@ -158,12 +160,12 @@ private fun MatchSummaryCard(item: MatchSummaryItem) {
                         .filter { it.isNotBlank() }
                         .joinToString(" ")
                         .ifBlank { stringResource(R.string.match_summary_unknown_opponent) },
-                    item.match.secondOpponentName.ifBlank {
+                    item.match.player(MatchPlayerRole.SECOND_OPPONENT).displayName().ifBlank {
                         stringResource(R.string.match_summary_unknown_opponent)
                     }
                 )
             } else {
-                item.match.opponentName.trim().ifBlank {
+                item.match.player(MatchPlayerRole.OPPONENT).displayName().ifBlank {
                     stringResource(R.string.match_summary_unknown_opponent)
                 }
             }
@@ -171,11 +173,12 @@ private fun MatchSummaryCard(item: MatchSummaryItem) {
                 text = displayedOpponent,
                 style = MaterialTheme.typography.bodyLarge
             )
-            if (item.match.isDoubles && item.match.partnerName.isNotBlank()) {
+            val partnerName = item.match.player(MatchPlayerRole.PARTNER).displayName()
+            if (item.match.isDoubles && partnerName.isNotBlank()) {
                 Text(
                     text = stringResource(
                         R.string.match_summary_partner,
-                        item.match.partnerName
+                        partnerName
                     ),
                     style = MaterialTheme.typography.bodyMedium
                 )

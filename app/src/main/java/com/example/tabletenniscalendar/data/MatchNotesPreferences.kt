@@ -48,11 +48,15 @@ object MatchNotesPreferences {
             .put("id", id)
             .put("isDoubles", isDoubles)
             .put("partnerName", partnerName)
+            .put("partnerFirstName", partnerFirstName)
+            .put("partnerProfileId", partnerProfileId)
             .put("partnerDetails", partnerDetails.toJson())
             .put("opponentProfileId", opponentProfileId)
             .put("opponentName", opponentName)
             .put("opponentFirstName", opponentFirstName)
             .put("secondOpponentName", secondOpponentName)
+            .put("secondOpponentFirstName", secondOpponentFirstName)
+            .put("secondOpponentProfileId", secondOpponentProfileId)
             .put("secondOpponentDetails", secondOpponentDetails.toJson())
             .put("opponentRanking", opponentRanking)
             .put("gamesCount", format.gamesCount)
@@ -86,6 +90,8 @@ object MatchNotesPreferences {
             id = optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
             isDoubles = optBoolean("isDoubles", false),
             partnerName = optString("partnerName"),
+            partnerFirstName = optString("partnerFirstName"),
+            partnerProfileId = optString("partnerProfileId").takeIf { it.isNotBlank() },
             partnerDetails = optJSONObject("partnerDetails")?.toMatchPlayerDetails()
                 ?: MatchPlayerDetails(),
             opponentProfileId = optString("opponentProfileId")
@@ -93,6 +99,8 @@ object MatchNotesPreferences {
             opponentName = optString("opponentName"),
             opponentFirstName = optString("opponentFirstName"),
             secondOpponentName = optString("secondOpponentName"),
+            secondOpponentFirstName = optString("secondOpponentFirstName"),
+            secondOpponentProfileId = optString("secondOpponentProfileId").takeIf { it.isNotBlank() },
             secondOpponentDetails = optJSONObject("secondOpponentDetails")?.toMatchPlayerDetails()
                 ?: MatchPlayerDetails(),
             opponentRanking = optString("opponentRanking"),

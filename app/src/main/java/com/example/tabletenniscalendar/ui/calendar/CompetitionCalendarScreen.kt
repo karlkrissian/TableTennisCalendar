@@ -142,17 +142,17 @@ fun CompetitionCalendarScreen(
 
     val allEntries = remember(selectedCompetitions) {
         selectedCompetitions.flatMap { comp ->
-            comp.sessions.map { session -> CalendarEntry(comp, session) }
-        }.sortedWith(compareBy<CalendarEntry> { it.session.date }.thenBy { it.session.startTime })
+            comp.sessions.filter { it.date != null }.map { session -> CalendarEntry(comp, session) }
+        }.sortedWith(compareBy<CalendarEntry> { it.date }.thenBy { it.session.startTime })
     }
 
     val presentTypes = remember(selectedCompetitions) {
-        CompetitionType.entries.filter { type -> selectedCompetitions.any { it.type == type } }
+        CompetitionType.entries.filter { type -> selectedCompetitions.any { it.matchesType(type) } }
     }
 
     val filteredEntries = remember(allEntries, activeTypeFilter) {
         val type = activeTypeFilter
-        if (type == null) allEntries else allEntries.filter { it.competition.type == type }
+        if (type == null) allEntries else allEntries.filter { it.competition.matchesType(type) }
     }
 
     val selectedDayEntries = remember(filteredEntries, selectedDate) {
@@ -253,7 +253,7 @@ fun CompetitionCalendarScreen(
                             }
                         )
                         presentTypes.forEach { type ->
-                            val count = allEntries.count { it.competition.type == type }
+                            val count = allEntries.count { it.competition.matchesType(type) }
                             FilterChip(
                                 selected = activeTypeFilter == type,
                                 onClick = {
@@ -325,7 +325,7 @@ fun CompetitionCalendarScreen(
                                         EventReminder(
                                             eventId = entry.session.id,
                                             title = entry.competition.title.resolve(selectedLanguage),
-                                            date = entry.session.date,
+                                            date = entry.date,
                                             startTime = entry.session.startTime,
                                             location = entry.session.location,
                                             description = entry.competition.description.resolve(
@@ -393,7 +393,7 @@ fun CompetitionCalendarScreen(
                                         EventReminder(
                                             eventId = entry.session.id,
                                             title = entry.competition.title.resolve(selectedLanguage),
-                                            date = entry.session.date,
+                                            date = entry.date,
                                             startTime = entry.session.startTime,
                                             location = entry.session.location,
                                             description = entry.competition.description.resolve(
@@ -412,7 +412,7 @@ fun CompetitionCalendarScreen(
                                 onDeleteCustomEvent(entry.competition.id)
                             },
                             onClick = {
-                                selectedDate = entry.session.date
+                                selectedDate = entry.date
                                 expandedEventId = if (expandedEventId == entry.session.id) {
                                     null
                                 } else {
@@ -1484,7 +1484,8 @@ private fun CalendarEntryCard(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "${session.formattedDateRange(locale)} • ${session.startTime}",
+                    text = "${session.formattedDateRange(locale)} • " +
+                        session.startTime.ifBlank { stringResource(R.string.competition_time_unknown) },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1599,12 +1600,23 @@ private fun CalendarEntryCard(
                             }
                         )
                     }
-                } else {
+                } else if (isValidEventTime(session.startTime)) {
                     EventReminderSelector(
                         reminderMinutesBefore = reminderMinutesBefore,
                         onReminderChanged = onReminderChanged,
                         modifier = Modifier.fillMaxWidth()
                     )
+                } else {
+                    Text(
+                        text = stringResource(R.string.competition_reminder_time_unknown),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (reminderMinutesBefore != null) {
+                        TextButton(onClick = { onReminderChanged(null) }) {
+                            Text(text = stringResource(R.string.custom_event_no_reminder))
+                        }
+                    }
                 }
                 FullscreenNoteField(
                     note = note,
@@ -1631,7 +1643,7 @@ private fun CalendarEntryCard(
 private fun CompetitionCalendarFrenchPreview() {
     val sampleToday = CalendarDate(2026, 12, 23)
     val selection = UserSelection()
-    val all = FakeLeagueCompetitionRepository(sampleToday).getCompetitions(
+    val all = FakeLeagueCompetitionRepository().getCompetitions(
         sports = selection.selectedSports,
         types = selection.selectedTypes,
         countryCode = selection.countryCode,

@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
                 EventReminderPreferences.save(baseContext, updatedReminders)
             }
 
-            val availableCompetitions = remember(
+            val allAvailableCompetitions = remember(
                 userSelection.selectedSports,
                 userSelection.selectedTypes,
                 userSelection.selectedAgeCategory,
@@ -224,6 +224,10 @@ class MainActivity : ComponentActivity() {
                     competition.matchesAgeCategory(userSelection.selectedAgeCategory)
                         && competition.matchesGender(userSelection.selectedGender)
                 }
+            }
+
+            val availableCompetitions = remember(allAvailableCompetitions) {
+                allAvailableCompetitions.filter { it.isVisibleInCatalog() }
             }
 
             val selectedCompetitions = remember(
@@ -243,8 +247,8 @@ class MainActivity : ComponentActivity() {
                         it.id in userSelection.followedCompetitionIds
                 } + customEvents.map(CustomCalendarEvent::asCompetition)
             }
-            val summaryCompetitions = remember(availableCompetitions, customEvents) {
-                (availableCompetitions + customEvents.map(CustomCalendarEvent::asCompetition))
+            val summaryCompetitions = remember(allAvailableCompetitions, customEvents) {
+                (allAvailableCompetitions + customEvents.map(CustomCalendarEvent::asCompetition))
                     .distinctBy { it.id }
             }
 

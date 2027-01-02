@@ -38,6 +38,12 @@ object CustomEventReminderScheduler {
     }
 
     fun schedule(context: Context, reminder: EventReminder) {
+        if (isUndatedExampleSession(reminder.eventId) ||
+            isDateOnlyTournamentSession(reminder.eventId)
+        ) {
+            cancel(context, reminder.eventId)
+            return
+        }
         scheduleInternal(
             context = context,
             eventId = reminder.eventId,
@@ -141,6 +147,7 @@ class CustomEventReminderReceiver : BroadcastReceiver() {
         if (intent.action != CustomEventReminderScheduler.ACTION_SHOW_REMINDER) return
         val eventId = intent.getStringExtra(CustomEventReminderScheduler.EXTRA_EVENT_ID)
             ?: return
+        if (isUndatedExampleSession(eventId) || isDateOnlyTournamentSession(eventId)) return
         val event = CustomCalendarEventPreferences.load(context)
             .firstOrNull { it.id == eventId }
         val title = intent.getStringExtra(CustomEventReminderScheduler.EXTRA_TITLE)

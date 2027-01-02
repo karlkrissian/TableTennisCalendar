@@ -50,7 +50,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.tabletenniscalendar.R
 import com.example.tabletenniscalendar.data.AppLanguage
-import com.example.tabletenniscalendar.data.CalendarDate
 import com.example.tabletenniscalendar.data.Competition
 import com.example.tabletenniscalendar.data.CompetitionType
 import com.example.tabletenniscalendar.data.EventLink
@@ -95,10 +94,10 @@ fun CompetitionsCatalogScreen(
         competitions.filter { it.id in selection.selectedCompetitionIds }
     }
     val selectedDatesCount = remember(selectedCompetitions) {
-        selectedCompetitions.sumOf { it.sessions.size }
+        selectedCompetitions.sumOf { competition -> competition.sessions.count { it.date != null } }
     }
     val typeFilteredCompetitions = remember(competitions, listedTypeFilter) {
-        listedTypeFilter?.let { type -> competitions.filter { it.type == type } } ?: competitions
+        listedTypeFilter?.let { type -> competitions.filter { it.matchesType(type) } } ?: competitions
     }
     val typeFilteredSelectedCompetitions = remember(
         typeFilteredCompetitions,
@@ -383,10 +382,12 @@ private fun CatalogCompetitionCard(
                     CompetitionFormatBadge(competition.isIndividual)
                 }
                 Text(
-                    text = if (sessions.size == 1) {
+                    text = if (sessions.isNotEmpty() && sessions.all { it.date == null }) {
+                        stringResource(R.string.competition_dates_unknown)
+                    } else if (sessions.count { it.date != null } == 1) {
                         stringResource(R.string.dates_count_one, 1)
                     } else {
-                        stringResource(R.string.dates_count_many, sessions.size)
+                        stringResource(R.string.dates_count_many, sessions.count { it.date != null })
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
@@ -437,7 +438,9 @@ private fun CatalogCompetitionCard(
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = "${session.label.resolve(language)} • ${session.formattedDateRange(locale)}",
+                            text = "${session.label.resolve(language)} • " +
+                                (session.formattedDateRange(locale)
+                                    ?: stringResource(R.string.competition_date_unknown)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -510,7 +513,7 @@ private fun CompetitionsCatalogFrenchPreview() {
     val selection = UserSelection(
         selectedTypes = setOf(CompetitionType.DEPARTMENTAL, CompetitionType.REGIONAL)
     )
-    val data = FakeLeagueCompetitionRepository(CalendarDate(2026, 12, 23)).getCompetitions(
+    val data = FakeLeagueCompetitionRepository().getCompetitions(
         sports = selection.selectedSports,
         types = selection.selectedTypes,
         countryCode = selection.countryCode,

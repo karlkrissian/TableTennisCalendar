@@ -13,14 +13,36 @@ interface CompetitionRepository {
     ): List<Competition>
 }
 
+internal fun isUndatedExampleSession(eventId: String): Boolean =
+    eventId.matches(Regex("dept_[^_]+_(criterium_r[1-4]|eq_j[1-4]|coupe_[qf])")) ||
+        eventId in setOf(
+            "reg_criterium_r1", "reg_criterium_r2", "reg_criterium_r3",
+            "nat_open_s1", "nat_open_s2",
+            "club_nat_levallois_main", "club_nat_acbb_main", "club_nat_saint_maur_main",
+            "idf_tournament_levallois_main", "idf_tournament_acbb_main",
+            "idf_tournament_saint_maur_main",
+            "friendly_night_1", "friendly_night_2"
+        )
+
+private val dateOnlyTournamentSessionIds: Set<String> by lazy {
+    FakeLeagueCompetitionRepository().getCompetitions(
+        sports = setOf(Sport.TABLE_TENNIS),
+        types = setOf(CompetitionType.ILE_DE_FRANCE, CompetitionType.CLUB_NATIONAL),
+        countryCode = "FR",
+        departmentCode = null
+    ).flatMap { it.sessions }
+        .filter { it.date != null && it.startTime.isBlank() }
+        .map { it.id }
+        .toSet()
+}
+
+internal fun isDateOnlyTournamentSession(eventId: String): Boolean =
+    eventId in dateOnlyTournamentSessionIds
+
 /**
- * Sample repository returning realistic multi-date table tennis competitions anchored around
- * [referenceDate]. Departmental competitions are linked to the chosen department's league
- * (e.g., CD92TT for 92 — Hauts-de-Seine).
+ * Bundled competition data. Dates without a verified source are left unknown.
  */
-class FakeLeagueCompetitionRepository(
-    private val referenceDate: CalendarDate = CalendarDate.today()
-) : CompetitionRepository {
+class FakeLeagueCompetitionRepository : CompetitionRepository {
 
     override fun getCompetitions(
         sports: Set<Sport>,
@@ -65,12 +87,14 @@ class FakeLeagueCompetitionRepository(
             result += buildNationalCompetitions(countryCode)
         }
 
-        if (CompetitionType.CLUB_NATIONAL in types) {
-            result += buildNationalClubTournaments(countryCode)
+        if (types.any { it in setOf(CompetitionType.CLUB_NATIONAL, CompetitionType.NATIONAL, CompetitionType.REGIONAL) }) {
+            result += (buildNationalClubTournaments(countryCode) + buildFfttTournaments2027(countryCode))
+                .filter { tournament -> types.any(tournament::matchesType) }
         }
 
-        if (CompetitionType.ILE_DE_FRANCE in types) {
+        if (types.any { it in setOf(CompetitionType.ILE_DE_FRANCE, CompetitionType.NATIONAL, CompetitionType.REGIONAL) }) {
             result += buildIleDeFranceTournaments(countryCode)
+                .filter { tournament -> types.any(tournament::matchesType) }
         }
 
         if (
@@ -86,10 +110,6 @@ class FakeLeagueCompetitionRepository(
         }
 
         return result
-    }
-
-    private fun dayIn(ym: CalendarYearMonth, desiredDay: Int): CalendarDate {
-        return CalendarDate(ym.year, ym.month, desiredDay.coerceIn(1, ym.daysInMonth()))
     }
 
     private fun buildInternationalCompetitions(countryCode: String): List<Competition> {
@@ -163,10 +183,6 @@ class FakeLeagueCompetitionRepository(
         countryCode: String,
         department: Department
     ): List<Competition> {
-        val prev = referenceDate.yearMonth.plusMonths(-1)
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-
         val deptCode = department.code
         val deptName = department.name
         val league = department.leagueName
@@ -214,28 +230,28 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "dept_${deptCode}_criterium_r1",
                         label = LocalizedText(fr = "Tour 1", en = "Round 1"),
-                        date = dayIn(prev, 22),
+                        date = null,
                         startTime = "09:00",
                         location = venue1
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_criterium_r2",
                         label = LocalizedText(fr = "Tour 2", en = "Round 2"),
-                        date = referenceDate,
+                        date = null,
                         startTime = "09:00",
                         location = venue2
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_criterium_r3",
                         label = LocalizedText(fr = "Tour 3", en = "Round 3"),
-                        date = dayIn(next, 17),
+                        date = null,
                         startTime = "09:00",
                         location = venue3
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_criterium_r4",
                         label = LocalizedText(fr = "Tour 4", en = "Round 4"),
-                        date = dayIn(next2, 14),
+                        date = null,
                         startTime = "09:00",
                         location = venue1
                     )
@@ -270,28 +286,28 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "dept_${deptCode}_eq_j1",
                         label = LocalizedText(fr = "Journée 1", en = "Matchday 1"),
-                        date = referenceDate.plusDays(2),
+                        date = null,
                         startTime = "19:30",
                         location = venue2
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_eq_j2",
                         label = LocalizedText(fr = "Journée 2", en = "Matchday 2"),
-                        date = dayIn(next, 9),
+                        date = null,
                         startTime = "19:30",
                         location = venue1
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_eq_j3",
                         label = LocalizedText(fr = "Journée 3", en = "Matchday 3"),
-                        date = dayIn(next, 23),
+                        date = null,
                         startTime = "19:30",
                         location = venue3
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_eq_j4",
                         label = LocalizedText(fr = "Journée 4", en = "Matchday 4"),
-                        date = dayIn(next2, 6),
+                        date = null,
                         startTime = "19:30",
                         location = venue2
                     )
@@ -325,14 +341,14 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "dept_${deptCode}_coupe_q",
                         label = LocalizedText(fr = "Qualifications", en = "Qualifiers"),
-                        date = referenceDate.plusDays(5),
+                        date = null,
                         startTime = "10:00",
                         location = venue3
                     ),
                     CompetitionSession(
                         id = "dept_${deptCode}_coupe_f",
                         label = LocalizedText(fr = "Finales", en = "Finals"),
-                        date = dayIn(next, 31),
+                        date = null,
                         startTime = "09:30",
                         location = venue1
                     )
@@ -342,10 +358,6 @@ class FakeLeagueCompetitionRepository(
     }
 
     private fun buildRegionalCompetitions(countryCode: String): List<Competition> {
-        val curr = referenceDate.yearMonth
-        val next = curr.plusMonths(1)
-        val next2 = curr.plusMonths(2)
-
         return listOf(
             Competition(
                 id = "reg_criterium",
@@ -375,22 +387,21 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "reg_criterium_r1",
                         label = LocalizedText(fr = "Tour 1", en = "Round 1"),
-                        date = referenceDate.plusDays(4),
-                        endDate = referenceDate.plusDays(5),
+                        date = null,
                         startTime = "09:00",
                         location = "Institut National du Sport, Paris"
                     ),
                     CompetitionSession(
                         id = "reg_criterium_r2",
                         label = LocalizedText(fr = "Tour 2", en = "Round 2"),
-                        date = dayIn(next, 24),
+                        date = null,
                         startTime = "09:00",
                         location = "Palais des Sports de Créteil"
                     ),
                     CompetitionSession(
                         id = "reg_criterium_r3",
                         label = LocalizedText(fr = "Tour 3", en = "Round 3"),
-                        date = dayIn(next2, 21),
+                        date = null,
                         startTime = "09:00",
                         location = "Aréna Cergy-Pontoise"
                     )
@@ -400,9 +411,6 @@ class FakeLeagueCompetitionRepository(
     }
 
     private fun buildNationalCompetitions(countryCode: String): List<Competition> {
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-
         return listOf(
             Competition(
                 id = "nat_open_tour",
@@ -431,16 +439,14 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "nat_open_s1",
                         label = LocalizedText(fr = "Étape 1", en = "Stage 1"),
-                        date = dayIn(next, 10),
-                        endDate = dayIn(next, 11),
+                        date = null,
                         startTime = "08:30",
                         location = "Halle Georges-Carpentier, Paris"
                     ),
                     CompetitionSession(
                         id = "nat_open_s2",
                         label = LocalizedText(fr = "Phase finale", en = "Finals stage"),
-                        date = dayIn(next2, 27),
-                        endDate = dayIn(next2, 28),
+                        date = null,
                         startTime = "08:30",
                         location = "Palais des Sports de Lyon"
                     )
@@ -668,12 +674,6 @@ class FakeLeagueCompetitionRepository(
     }
 
     private fun buildNationalClubTournaments(countryCode: String): List<Competition> {
-        // Static snapshot based on the FFTT tournament search page:
-        // https://monclub.fftt.com/tournaments/search
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-        val next3 = referenceDate.yearMonth.plusMonths(3)
-
         data class ClubTournament(
             val id: String,
             val titleFr: String,
@@ -681,8 +681,8 @@ class FakeLeagueCompetitionRepository(
             val club: String,
             val departmentCode: String,
             val location: String,
-            val date: CalendarDate,
-            val endDate: CalendarDate,
+            val date: CalendarDate?,
+            val endDate: CalendarDate?,
             val url: String?
         )
 
@@ -694,8 +694,8 @@ class FakeLeagueCompetitionRepository(
                 club = "Levallois Sporting Club",
                 departmentCode = "92",
                 location = "Palais des sports Marcel-Cerdan, Levallois-Perret",
-                date = dayIn(next, 6),
-                endDate = dayIn(next, 7),
+                date = null,
+                endDate = null,
                 url = "https://www.levallois-sporting-club.fr/"
             ),
             ClubTournament(
@@ -705,8 +705,8 @@ class FakeLeagueCompetitionRepository(
                 club = "ACBB Tennis de Table",
                 departmentCode = "92",
                 location = "Gymnase Paul-Bert, Boulogne-Billancourt",
-                date = dayIn(next2, 17),
-                endDate = dayIn(next2, 18),
+                date = null,
+                endDate = null,
                 url = "https://www.acbb.fr/"
             ),
             ClubTournament(
@@ -716,8 +716,8 @@ class FakeLeagueCompetitionRepository(
                 club = "VGA Saint-Maur Tennis de Table",
                 departmentCode = "94",
                 location = "Complexe sportif Brossolette, Saint-Maur-des-Fossés",
-                date = dayIn(next3, 10),
-                endDate = dayIn(next3, 11),
+                date = null,
+                endDate = null,
                 url = "https://www.vga.fr/"
             )
         )
@@ -727,6 +727,7 @@ class FakeLeagueCompetitionRepository(
                 id = tournament.id,
                 sport = Sport.TABLE_TENNIS,
                 type = CompetitionType.CLUB_NATIONAL,
+                additionalTypes = setOf(CompetitionType.NATIONAL),
                 countryCode = countryCode,
                 departmentCode = tournament.departmentCode,
                 leagueName = tournament.club,
@@ -757,11 +758,6 @@ class FakeLeagueCompetitionRepository(
     }
 
     private fun buildIleDeFranceTournaments(countryCode: String): List<Competition> {
-        val next = referenceDate.yearMonth.plusMonths(1)
-        val next2 = referenceDate.yearMonth.plusMonths(2)
-        val next3 = referenceDate.yearMonth.plusMonths(3)
-        val ffttTournamentSearchUrl = "https://monclub.fftt.com/tournaments/search"
-
         data class RegionalTournament(
             val id: String,
             val titleFr: String,
@@ -769,22 +765,112 @@ class FakeLeagueCompetitionRepository(
             val club: String,
             val departmentCode: String,
             val location: String,
-            val date: CalendarDate,
-            val endDate: CalendarDate,
-            val url: String
+            val date: CalendarDate?,
+            val endDate: CalendarDate?,
+            val url: String? = null,
+            val sourceUrl: String? = null,
+            val level: String = "Île-de-France",
+            val pendingApproval: Boolean = false
         )
 
+        // Snapshot of the tournaments listed by tournois-ping.fr on 2 January 2027.
         val tournaments = listOf(
+            RegionalTournament(
+                id = "idf_tournament_saint_germain_2027",
+                titleFr = "Tournoi régional de Saint-Germain-lès-Corbeil",
+                titleEn = "Saint-Germain-lès-Corbeil regional tournament",
+                club = "Saint-Germain-lès-Corbeil Tennis de Table",
+                departmentCode = "91",
+                location = "Gymnase Michael d'Almeida, chemin de Brie, 91250 Saint-Germain-lès-Corbeil",
+                date = CalendarDate(2027, 1, 9),
+                endDate = CalendarDate(2027, 1, 10),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3642-2-eme-tournoi-regional-saint-germain-les-corbeil",
+                level = "Régional"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_noisy_2027",
+                titleFr = "Tournoi national de Noisy-le-Grand",
+                titleEn = "Noisy-le-Grand national tournament",
+                club = "Noisy-le-Grand Tennis de Table",
+                departmentCode = "93",
+                location = "Gymnase Louison Bobet, 7 rue de l'Université, 93160 Noisy-le-Grand",
+                date = CalendarDate(2027, 1, 9),
+                endDate = CalendarDate(2027, 1, 10),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3703-tournoi-national-de-noisy-le-grand-tennis-de-table-2027",
+                level = "National B"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_pontault_2027",
+                titleFr = "Tournoi national Élisabeth Nunes Hippel de Pontault-Combault",
+                titleEn = "Pontault-Combault Élisabeth Nunes Hippel national tournament",
+                club = "UMS TT Pontault-Combault",
+                departmentCode = "77",
+                location = "Gymnase Boisramé, 85 avenue Charles Rouxel, 77340 Pontault-Combault",
+                date = CalendarDate(2027, 1, 9),
+                endDate = CalendarDate(2027, 1, 10),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3718-tournoi-national-b-elisabeth-nunes-hippel-de-l-ums-tt-pontault-combault",
+                level = "National B"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_cd93_2027",
+                titleFr = "Tournoi national du CD93TT",
+                titleEn = "CD93TT national tournament",
+                club = "Comité départemental de Seine-Saint-Denis",
+                departmentCode = "93",
+                location = "Salle La Raquette, parc des Sports Auguste-Delaune, 93200 Saint-Denis",
+                date = CalendarDate(2027, 2, 13),
+                endDate = CalendarDate(2027, 2, 14),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3738-tournoi-national-b-du-cd93tt",
+                level = "National B"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_villiers_2027",
+                titleFr = "Tournoi national de Villiers-sur-Marne",
+                titleEn = "Villiers-sur-Marne national tournament",
+                club = "ES Villiers Tennis de Table",
+                departmentCode = "94",
+                location = "Gymnase Yves Querlier, chemin des Rompus, 94350 Villiers-sur-Marne",
+                date = CalendarDate(2027, 2, 20),
+                endDate = CalendarDate(2027, 2, 21),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3693-tournoi-national-es-villiers-tennis-de-table",
+                level = "National B"
+            ),
+            RegionalTournament(
+                id = "idf_tournament_chelles_2027",
+                titleFr = "Tournoi national de Chelles",
+                titleEn = "Chelles national tournament",
+                club = "Chelles Tennis de Table",
+                departmentCode = "77",
+                location = "Gymnase Julien Marquay, avenue du Grand Cerf, 77500 Chelles",
+                date = CalendarDate(2027, 2, 20),
+                endDate = CalendarDate(2027, 2, 21),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3698-chelles-tennis-de-table",
+                level = "National B"
+            ),
             RegionalTournament(
                 id = "idf_tournament_sceaux",
                 titleFr = "Tournoi de Sceaux 2027",
                 titleEn = "Sceaux 2027 Tournament",
                 club = "Club de Sceaux Tennis de Table",
                 departmentCode = "92",
-                location = "Sceaux (Hauts-de-Seine)",
+                location = "Gymnase des Blagis, 26 bis avenue Jean-Jaurès, 92330 Sceaux",
                 date = CalendarDate(2027, 2, 20),
                 endDate = CalendarDate(2027, 2, 21),
-                url = ffttTournamentSearchUrl
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/1000001-1er-tournoi-national-b-de-sceaux-t-t",
+                level = "National B",
+                pendingApproval = true
+            ),
+            RegionalTournament(
+                id = "idf_tournament_pussay_2027",
+                titleFr = "Tournoi national de Pussay",
+                titleEn = "Pussay national tournament",
+                club = "Angerville-Pussay Tennis de Table",
+                departmentCode = "91",
+                location = "Gymnase Gaston Pommereau, 12 chemin de Monnerville, 91740 Pussay",
+                date = CalendarDate(2027, 3, 20),
+                endDate = CalendarDate(2027, 3, 21),
+                sourceUrl = "https://www.tournois-ping.fr/tournoi/3673-tournoi-national-b-pussay",
+                level = "National B"
             ),
             RegionalTournament(
                 id = "idf_tournament_levallois",
@@ -793,8 +879,8 @@ class FakeLeagueCompetitionRepository(
                 club = "Levallois Sporting Club",
                 departmentCode = "92",
                 location = "Levallois-Perret (Hauts-de-Seine)",
-                date = dayIn(next, 6),
-                endDate = dayIn(next, 7),
+                date = null,
+                endDate = null,
                 url = "https://www.levallois-sporting-club.fr/"
             ),
             RegionalTournament(
@@ -804,8 +890,8 @@ class FakeLeagueCompetitionRepository(
                 club = "ACBB Tennis de Table",
                 departmentCode = "92",
                 location = "Boulogne-Billancourt (Hauts-de-Seine)",
-                date = dayIn(next2, 17),
-                endDate = dayIn(next2, 18),
+                date = null,
+                endDate = null,
                 url = "https://www.acbb.fr/"
             ),
             RegionalTournament(
@@ -815,17 +901,32 @@ class FakeLeagueCompetitionRepository(
                 club = "VGA Saint-Maur Tennis de Table",
                 departmentCode = "94",
                 location = "Saint-Maur-des-Fossés (Val-de-Marne)",
-                date = dayIn(next3, 10),
-                endDate = dayIn(next3, 11),
+                date = null,
+                endDate = null,
                 url = "https://www.vga.fr/"
             )
         )
 
+        val ffttApprovals = mapOf(
+            "idf_tournament_saint_germain_2027" to "2596/2026-R",
+            "idf_tournament_noisy_2027" to "2653/2026-B",
+            "idf_tournament_pontault_2027" to "2656/2026-B",
+            "idf_tournament_cd93_2027" to "2680/2026-B",
+            "idf_tournament_villiers_2027" to "2662/2026-B",
+            "idf_tournament_chelles_2027" to "2667/2026-B",
+            "idf_tournament_pussay_2027" to "2684/2026-B"
+        )
         return tournaments.map { tournament ->
+            val ffttApproval = ffttApprovals[tournament.id]
             Competition(
                 id = tournament.id,
                 sport = Sport.TABLE_TENNIS,
                 type = CompetitionType.ILE_DE_FRANCE,
+                additionalTypes = when (tournament.level) {
+                    "National B" -> setOf(CompetitionType.NATIONAL)
+                    "Régional" -> setOf(CompetitionType.REGIONAL)
+                    else -> emptySet()
+                },
                 countryCode = countryCode,
                 departmentCode = tournament.departmentCode,
                 leagueName = tournament.club,
@@ -834,11 +935,27 @@ class FakeLeagueCompetitionRepository(
                     "Individuel • tournoi sur 2 jours",
                     "Individual • 2-day tournament"
                 ),
-                level = LocalizedText("Île-de-France", "Île-de-France"),
-                description = LocalizedText(
-                    "Tournoi organisé par un club francilien. Utilisez Participer pour l’ajouter au calendrier ou Suivre pour recevoir ses dates.",
-                    "Tournament organized by an Île-de-France club. Use Participate to add it to the calendar or Follow to track its dates."
-                ),
+                level = if (tournament.level == "Régional") {
+                    LocalizedText("Régional", "Regional")
+                } else {
+                    LocalizedText(tournament.level, tournament.level)
+                },
+                description = if (ffttApproval != null) {
+                    LocalizedText(
+                        "Homologation FFTT : $ffttApproval. Vérifiez les informations auprès de l'organisateur.",
+                        "FFTT approval: $ffttApproval. Check the details with the organizer."
+                    )
+                } else if (tournament.pendingApproval) {
+                    LocalizedText(
+                        "Homologation à confirmer. Consultez la source pour les informations à jour.",
+                        "Approval pending. Check the source for up-to-date information."
+                    )
+                } else {
+                    LocalizedText(
+                        "Consultez la source pour les informations à jour.",
+                        "Check the source for up-to-date information."
+                    )
+                },
                 isIndividual = true,
                 sessions = listOf(
                     CompetitionSession(
@@ -846,11 +963,12 @@ class FakeLeagueCompetitionRepository(
                         label = LocalizedText("Tournoi", "Tournament"),
                         date = tournament.date,
                         endDate = tournament.endDate,
-                        startTime = "08:30",
+                        startTime = if (tournament.sourceUrl != null) "" else "08:30",
                         location = tournament.location
                     )
                 ),
-                officialUrl = tournament.url
+                officialUrl = tournament.url ?: ffttApproval?.let { "https://malicence.fftt.com/consultation/tournois" },
+                sourceUrl = tournament.sourceUrl
             )
         }
     }
@@ -859,8 +977,6 @@ class FakeLeagueCompetitionRepository(
         countryCode: String,
         departmentCode: String?
     ): List<Competition> {
-        val curr = referenceDate.yearMonth
-        val next = curr.plusMonths(1)
         val clubLabel = if (departmentCode == "92") {
             "ACBB Tennis de Table (Boulogne)"
         } else {
@@ -896,14 +1012,14 @@ class FakeLeagueCompetitionRepository(
                     CompetitionSession(
                         id = "friendly_night_1",
                         label = LocalizedText(fr = "Soirée 1", en = "Evening 1"),
-                        date = referenceDate,
+                        date = null,
                         startTime = "20:00",
                         location = clubLabel
                     ),
                     CompetitionSession(
                         id = "friendly_night_2",
                         label = LocalizedText(fr = "Soirée 2", en = "Evening 2"),
-                        date = dayIn(next, 15),
+                        date = null,
                         startTime = "20:00",
                         location = clubLabel
                     )
